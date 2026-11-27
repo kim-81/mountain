@@ -4,12 +4,12 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#354b35"><meta name="description" content="나에게 맞는 산을 발견하고 산행을 준비하세요. 산길따라 초기 개발 버전.">
   <title>산길따라 · 나에게 맞는 산행</title>
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="enhancements.css"><link rel="stylesheet" href="map.css">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="enhancements.css"><link rel="stylesheet" href="map.css"><link rel="stylesheet" href="courses.css"><link rel="stylesheet" href="design.css">
 </head>
 <body>
   <div class="shell">
-    <aside class="sidebar"><a class="brand" href="#home"><img src="assets/mark.svg" alt=""><span>산길따라<small>SANGIL TTARA</small></span></a><p class="side-label">나의 다음 산행</p><nav aria-label="주 메뉴" id="side-nav"></nav><div class="side-bottom"><span class="tag">SEOUL COLLECTION</span><p>도시를 잠시 벗어나<br>나만의 속도로 걸어요.</p><small>초기 개발 · 기기 검증 전</small></div></aside>
-    <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#home">⌁ 산길따라</a><span class="breadcrumb">EXPLORE / <b>서울의 산</b></span><div class="top-actions"><button class="connection" id="connection" data-action="server-status" aria-label="서버 연결 상태 확인">확인 중</button><button class="avatar" data-action="account" aria-label="계정">나</button></div></header>
+    <aside class="sidebar"><a class="brand" href="#home"><img src="assets/mark.svg" alt=""><span>산길따라<small>SANGIL TTARA</small></span></a><p class="side-label">나의 다음 산행</p><nav aria-label="주 메뉴" id="side-nav"></nav><div class="side-bottom"><span class="tag">전국 명산 탐색</span><p>전국의 산을 살펴보고<br>나에게 맞는 길을 찾아요.</p><small>초기 개발 · 기기 검증 전</small></div></aside>
+    <div class="workspace"><header class="topbar"><a class="mobile-brand" href="#home">⌁ 산길따라</a><span class="breadcrumb">EXPLORE / <b>나의 다음 산행</b></span><div class="top-actions"><button class="connection" id="connection" data-action="server-status" aria-label="서버 연결 상태 확인">확인 중</button><button class="avatar" data-action="account" aria-label="계정">나</button></div></header>
       <main id="main" tabindex="-1">
         <section class="hero" aria-label="산길따라 시작 안내"><div class="hero-art"></div><div class="hero-content"><span class="eyebrow light">SANGIL TTARA</span><h1>산길따라</h1><p id="startup-message">앱 화면을 준비하고 있습니다.</p></div></section>
         <section id="file-open-guide" class="panel" hidden>
@@ -31,5 +31,5 @@
       document.getElementById('connection').textContent = '실행 안내';
     }
   </script>
-  <script src="js/native-bundle.js"></script>
+  <script src="js/native-bundle.js?v=0.9.7"></script>
 </body></html>

@@ -1,0 +1,94 @@
+/* 산길따라 공통 디자인. 배치와 색상은 이 파일에서 조정합니다. */
+:root{--bg:#f7f5ee;--ink:#203f35;--green:#234b3a;--muted:#667269;--accent:#b9552f;--line:#dedfd4}
+button,a,input,select,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #b9552f;outline-offset:4px}
+.primary{background:#b9552f;color:#fff;border-radius:12px;min-height:44px}
+.primary:hover{background:#984425}.outline{border-radius:12px;min-height:44px}
+.small-link{min-height:36px;display:inline-flex;align-items:center}
+.release-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;font-size:12px;color:#5c6b60}
+.release-strip b{color:#234b3a}.release-strip p{width:100%;background:#fff0db;padding:12px}
+.release-strip button{font-size:12px;text-decoration:underline}
+.hero{border-radius:24px;min-height:370px;background:#25483c}
+.hero-art{background-image:url('assets/trail-scene.svg');background-position:right center}
+.hero:after{background:linear-gradient(90deg,#17392fea,#17392f88 52%,#17392f08)}
+.hero-content{padding:34px 38px 24px;max-width:790px}
+.hero .eyebrow{font-size:10px;color:#d5dfb9}
+.coverage-pill{display:inline-block;border:1px solid #d9e7cd66;padding:4px 12px;border-radius:30px;color:#eff3df;font-size:12px}
+.hero h1{font-size:clamp(26px,3vw,42px);line-height:1.35;letter-spacing:-1.4px;margin:18px 0 12px}
+.hero h1 em{font-style:normal;color:#e1e9c4}.hero p{font-size:14px;color:#e4e9dd;line-height:1.8}
+.hero-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hero .cream-button{background:#e8edc7;font-size:14px;min-height:46px;padding:12px 18px}
+.hero-secondary{color:#fff;border:1px solid #e4eadc88;padding:10px 16px;border-radius:10px;min-height:46px;font-size:13px}
+.hero-foot{margin-top:24px;color:#e3e9d6}.hero-foot span:last-child{display:block}
+.journey-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0 32px}
+.journey-actions a{padding:17px 20px;background:#fff;border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:auto 1fr;gap:1px 12px;text-decoration:none}
+.journey-actions a>span{grid-row:1/3;background:#eaf0df;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-size:11px;color:#516844}
+.journey-actions b{font-size:15px}.journey-actions small{font-size:12px;color:#687568}
+.mountain-card{border-radius:20px;border:1px solid var(--line);box-shadow:0 4px 16px #234b3a06}
+.card-scene{height:170px}.card-scene img{content:url('assets/trail-scene.svg');object-position:75% 50%}
+.card-scene.gold img{filter:sepia(.28) hue-rotate(-15deg)}.card-scene.stone img{filter:saturate(.45)}
+.scene-caption{font-size:10px;letter-spacing:1px}.card-body{padding:21px}
+.card-body h3{font-size:23px;margin:10px 0}.card-body p{font-size:13px;line-height:1.7;color:#687568}
+.data-badge{font-size:11px;padding:4px 8px}.district{font-size:12px}.difficulty{font-size:12px;padding:5px 10px}
+.route-stats{display:flex;flex-wrap:wrap;gap:7px 13px;font-size:12px;line-height:1.8}
+.card-bottom{margin-top:15px;padding-top:12px;border-top:1px solid var(--line)}
+.course-count{font-size:13px;padding:8px 10px;background:#eef2df;border-radius:8px;margin:12px 0}
+.course-hero{background:linear-gradient(90deg,#193d31eb,#193d3177),url('assets/trail-scene.svg') right center/cover;padding:32px}
+.course-hero h1{font-size:clamp(26px,3vw,36px);line-height:1.35}.course-hero p{font-size:15px;line-height:1.7}
+.course-compare-bar.is-empty{display:none}.course-browser{min-width:0}.course-option-actions{flex-wrap:wrap}
+.course-option h3 a{text-decoration:none}.course-status{font-size:12px;background:#fff0dc;color:#79542b}
+.course-comparison th:first-child{position:sticky;left:0;z-index:1}.course-comparison thead th:first-child{background:#234b3a}
+.course-comparison tbody th{background:#eef1e5}.course-comparison thead th{background:#234b3a}
+.course-table-scroll:focus-visible{outline:3px solid #b9552f;outline-offset:2px}
+.map-panel,.recording{border-radius:18px}.recording h2{font-size:25px}.map-note{line-height:1.7}
+.detail-tabs{overflow-x:auto;flex-wrap:nowrap}.detail-tabs button{white-space:nowrap;min-height:44px;flex-shrink:0}
+.panel{border-color:var(--line)}.course-info-summary b{line-height:1.4}.page-heading h1{line-height:1.35}
+@media(max-width:700px){
+ main{padding:18px 18px 24px}.topbar{min-height:64px}.top-actions{gap:14px}.connection{font-size:11px}
+ .release-strip{gap:2px;margin-bottom:13px;font-size:11px}.release-strip button{font-size:11px;min-height:30px}
+ .hero{min-height:unset;border-radius:20px}.hero-content{padding:25px 22px 20px}.hero h1{font-size:27px;letter-spacing:-1px}
+ .hero-art{background-position:72% center;opacity:1}.hero:after{background:linear-gradient(90deg,#17392fe3,#17392f72)}
+ .hero p{font-size:13px;margin-bottom:19px}.hero .eyebrow{font-size:9px;letter-spacing:1.5px}
+ .hero .cream-button{font-size:13px;width:100%;display:flex;justify-content:space-between;align-items:center}
+ .hero-secondary{width:100%;font-size:12px;min-height:40px}.hero-foot{margin-top:18px;font-size:9px;gap:8px}
+ .journey-actions{gap:8px;margin:14px 0 26px}.journey-actions a{padding:13px 8px;display:flex;flex-direction:column;gap:7px;align-items:flex-start}
+ .journey-actions a>span{width:26px;height:26px}.journey-actions b{font-size:13px}.journey-actions small{font-size:10px;line-height:1.6}
+ .section-heading{gap:10px;align-items:flex-start;flex-wrap:wrap}.section-heading h2{font-size:22px}.section-heading .subtle{font-size:12px}
+ .search-row{gap:8px}.search-box{min-width:0}.search-box input{font-size:13px;min-width:0}.filter-row{gap:7px}.chip{font-size:12px;padding:8px 12px;min-height:38px}
+ .mountain-grid{grid-template-columns:1fr;gap:18px}.card-scene{height:155px}.card-body{padding:18px}.card-body h3{font-size:23px}
+ .card-body p{font-size:13px}.route-stats{font-size:12px}.data-badge{font-size:10px}
+ .course-hero{padding:26px 22px;min-height:210px}.course-hero p{font-size:14px}.course-hero h1{font-size:27px}
+ .course-compare-bar{bottom:82px;margin-top:18px;padding:12px;border-radius:14px}.course-compare-bar .primary{white-space:normal;min-width:105px}
+ .course-option-actions .outline{font-size:13px}.course-option-actions .small-link{font-size:12px}
+ .course-comparison th:first-child{width:100px}.course-comparison th,.course-comparison td{padding:12px;font-size:13px}
+ .course-comparison thead th{font-size:15px}.course-basis{font-size:13px;line-height:1.7}.course-info-summary b{font-size:18px}
+ .bottom-nav{padding-bottom:env(safe-area-inset-bottom,0px)}.bottom-nav .nav-link{min-height:62px;font-size:11px}
+ .course-info .course-detail-footer{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* 작은 휴대폰에서 한글 단어가 한 글자씩 끊어지지 않도록 합니다. */
+.hero h1,.hero p,.course-hero h1,.course-hero p{word-break:keep-all;overflow-wrap:break-word}
+@media(max-width:360px){.hero h1,.course-hero h1{font-size:23px;letter-spacing:-.8px}.hero-content{padding:23px 20px 18px}.hero p{font-size:12px}.release-strip{font-size:10px}}
+
+.course-arrival,.course-nearby{margin-top:22px}.course-radius{display:flex;align-items:center;gap:12px;margin:18px 0;font-size:14px}.course-radius select{width:auto}.course-nearby .filter-row{margin:18px 0}.course-nearby h4{margin:8px 0}.course-nearby .facility-item{min-width:0}.course-nearby .facility-links{flex-wrap:wrap}
+
+.course-favorite-button{display:block;margin-top:14px;color:#9d4d32;min-height:44px;font-size:13px}.course-favorite-button[aria-pressed=true]{font-weight:700}.personal-courses{margin:24px 0}.personal-course-row{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}.personal-course-row p{margin:6px 0;font-size:13px}.personal-course-row small{font-size:12px;color:var(--muted)}@media(max-width:700px){.personal-course-row{flex-direction:column;align-items:stretch}.personal-course-row .button-row{display:flex;gap:10px}.personal-course-row .button-row>*{flex:1;text-align:center;font-size:13px}}
+
+.national-featured{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}.national-featured button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0;padding:20px}.national-featured span,.national-featured small{font-size:12px;color:var(--muted)}.national-featured b{font-size:22px;margin:6px 0}.discovery-scope{display:flex;gap:20px;align-items:center;margin-bottom:18px}.discovery-scope label{display:flex;gap:10px;align-items:center;flex-shrink:0}.discovery-scope select{width:auto;min-width:130px}.discovery-scope p{font-size:13px;color:var(--muted)}.national-detail .panel{margin:22px 0}.national-detail details{margin:18px 0}.national-detail summary{cursor:pointer;font-weight:600}.national-detail p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.8}.reference-course{padding:20px 0;border-bottom:1px solid var(--line)}.reference-course small{display:block;margin:14px 0;color:var(--muted)}.national-detail .course-basis p{font-size:13px}.national-detail .course-comparison td{font-size:13px}@media(max-width:700px){.national-featured{gap:8px;margin:15px 0}.national-featured button{padding:13px 10px}.national-featured b{font-size:17px}.national-featured span,.national-featured small{font-size:10px}.discovery-scope{align-items:flex-start;flex-direction:column;gap:4px}.discovery-scope select{min-width:160px}.national-detail h1{font-size:27px}.national-detail .button-row{flex-wrap:wrap}.national-detail .button-row>a{font-size:13px}.national-detail .panel{padding:20px}.reference-course h3{font-size:19px}}
+
+.discovery-more{grid-column:1/-1;justify-self:center;min-width:220px;margin:15px 0}.national-detail .course-table-scroll{margin-top:22px}
+
+.national-gpx-panel select{display:block;width:100%;margin:10px 0 18px}.national-route-preview{display:block;width:100%;height:auto;margin:16px 0}.national-gpx-panel details{overflow-wrap:anywhere}
+
+.national-route-compare-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.national-route-compare-controls p{margin:0;font-size:.85rem}.route-color-key{list-style:none;display:flex;flex-wrap:wrap;gap:14px;padding:0}.route-color-key li{display:flex;gap:7px;align-items:center;font-size:.85rem}.route-color-key span{width:18px;height:4px;border-radius:3px}.national-gpx-panel .course-comparison td .button-row{min-width:130px}.national-gpx-panel .course-comparison td a{font-size:.8rem;padding:8px}
+
+.national-saved-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.saved-route-item{border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.saved-route-item h3{margin:14px 0 8px}.saved-route-item p{overflow-wrap:anywhere}.national-saved-panel>button{margin-top:18px}.national-route-favorite{margin-bottom:12px}
+
+.national-backup-title{padding-right:36px}
+
+.map-legend.record-only span:first-child{color:#2d614e}
+
+.national-facility-panel{margin-top:24px;border-top:1px solid var(--line);padding-top:20px}.national-facility-panel .facility-item{display:block;margin:12px 0}.national-facility-panel h4{font-size:17px;margin:12px 0 6px}.national-facility-panel summary{line-height:1.6}
+
+.national-facility-panel .facility-item{overflow-wrap:anywhere}

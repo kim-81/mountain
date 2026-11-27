@@ -1,0 +1,23 @@
+{
+  "source": {
+    "name": "OpenStreetMap 시설 등록 정보",
+    "url": "https://www.openstreetmap.org/copyright",
+    "license": "ODbL-1.0",
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "baseFrom": "2026-11-27T16:42:36Z",
+    "baseTo": "2026-11-27T16:54:51Z",
+    "retrievedAt": "2026-11-27T16:57:04.239Z",
+    "radiusKm": 1.5,
+    "notice": "현재 영업·개방·접근 가능 여부는 현장 미확인입니다. 직선거리이며 실제 걷는 거리나 맛집 평가 순위가 아닙니다."
+  },
+  "mountains": 99,
+  "mountainsWithFacilities": 96,
+  "queriedRoutes": 315,
+  "features": 2654,
+  "countsByKind": {
+    "restaurant": 797,
+    "cafe": 253,
+    "parking": 1104,
+    "toilets": 500
+  }
+}

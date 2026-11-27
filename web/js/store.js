@@ -1,8 +1,11 @@
+import {enforceRecordingMode} from './recording-mode.js';
+import {normalizeCourseMemory} from './course-memory.js';
+import {normalizeNationalRouteMemory} from './national-route-memory.js';
 // 기존 저장 키를 유지하여 이름/버전 변경 후에도 즐겨찾기와 이력을 보존합니다.
 const key = 'seoul-trail-v1';
 const emptyState = () => ({
   version: 2, user: null, favorites: [], saved: [], records: [], reviews: [], plans: [],
-  routes: {}, checklists: {}, journals: {}, activeSession: null,
+  routes: {}, checklists: {}, journals: {}, courseSelections: {}, coursePersonal: {}, nationalRoutePersonal: {}, activeSession: null,
   profile: { experience: 1, fitness: 1, minutes: 180, transport: 'transit' }
 });
 
@@ -11,6 +14,7 @@ export function normalizeState(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return result;
   for (const name of ['favorites', 'saved']) result[name] = Array.isArray(input[name]) ? [...new Set(input[name].filter(x => typeof x === 'string'))] : [];
   result.records = Array.isArray(input.records) ? input.records.filter(r => r && typeof r.id === 'string' && typeof r.mountainId === 'string' && Number.isFinite(r.km) && r.km >= 0 && Number.isFinite(r.minutes) && r.minutes >= 0 && Array.isArray(r.points)) : [];
+  result.records=result.records.map(record=>record.mode==='record-only'?{...record,complete:false}:record);
   for (const name of ['reviews', 'plans']) result[name] = Array.isArray(input[name]) ? input[name].filter(r => r && typeof r.id === 'string' && typeof r.mountainId === 'string') : [];
   result.user = input.user && typeof input.user.id === 'string' && typeof input.user.name === 'string' ? input.user : null;
   const profile = input.profile || {};
@@ -23,8 +27,13 @@ export function normalizeState(input) {
       || route.segments.some(segment => !Array.isArray(segment) || segment.some(p => !p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat)>90 || Math.abs(p.lng)>180))) delete result.routes[id];
   }
   for (const [id, list] of Object.entries(result.checklists)) if (!Array.isArray(list)) delete result.checklists[id];
+  if(input.courseSelections && typeof input.courseSelections==='object' && !Array.isArray(input.courseSelections)) {
+    for(const [mountainId,courseId] of Object.entries(input.courseSelections))if(/^[a-z0-9-]{1,60}$/.test(mountainId)&&typeof courseId==='string'&&/^[a-z0-9-]{1,80}$/.test(courseId))result.courseSelections[mountainId]=courseId;
+  }
+  if(input.coursePersonal&&typeof input.coursePersonal==='object'&&!Array.isArray(input.coursePersonal))for(const [key,value] of Object.entries(input.coursePersonal))if(/^[A-Za-z0-9-]{1,80}$/.test(key))result.coursePersonal[key]=normalizeCourseMemory(value);
+  if(input.nationalRoutePersonal&&typeof input.nationalRoutePersonal==='object'&&!Array.isArray(input.nationalRoutePersonal))for(const [key,value] of Object.entries(input.nationalRoutePersonal))if(/^[A-Za-z0-9-]{1,80}$/.test(key))result.nationalRoutePersonal[key]=normalizeNationalRouteMemory(value);
   const active = input.activeSession;
-  if (active && typeof active.id === 'string' && typeof active.mountainId === 'string' && Number.isFinite(active.startedAt) && Number.isFinite(active.km) && active.km >= 0 && Array.isArray(active.points)) result.activeSession = active;
+  if (active && typeof active.id === 'string' && typeof active.mountainId === 'string' && Number.isFinite(active.startedAt) && Number.isFinite(active.km) && active.km >= 0 && Array.isArray(active.points)) result.activeSession = enforceRecordingMode(active);
   return result;
 }
 

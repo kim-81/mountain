@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 820" role="img" aria-label="햇살과 겹겹의 산 능선이 있는 창작 일러스트">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c3d2b6"/><stop offset="1" stop-color="#f0ddaf"/></linearGradient><linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#385f53"/><stop offset="1" stop-color="#193b31"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0h1440v820H0z"/><circle cx="1130" cy="174" r="76" fill="#f9e6b3"/><circle cx="1130" cy="174" r="112" fill="#f9e6b3" opacity=".15"/>
+<path d="M0 403 155 301 256 335 414 193 540 337 662 243 786 367 1010 201 1180 340 1300 232 1440 328V820H0" fill="#94ad90"/>
+<path d="m0 492 160-97 122 47 198-130 131 120 167-60 177 101 154-100 167 65 164-89v471H0" fill="#6b8a72"/>
+<path d="m0 562 225-105 169 86 210-127 187 132 179-102 254 120 216-124v378H0" fill="url(#ridge)"/>
+<path d="m0 735 222-105 164 60 201-72 183 85 252-85 211 101 207-73v174H0" fill="#18372d"/>
+<path d="M904 820c-100-110 159-124 74-201-73-68-114-51-65-109 17-20 43-36 57-64" fill="none" stroke="#d9b77b" stroke-width="11" stroke-linecap="round" opacity=".8"/>
+<g fill="#214736"><path d="m1110 576 28-66 28 66h-16l24 48h-72l25-48z"/><path d="m1170 606 22-52 23 52h-12l20 39h-60l19-39z"/><path d="m1270 640 37-88 37 88h-22l32 60h-95l34-60z"/></g>
+<path d="M1040 116h82m89-45h99M711 164h119" fill="none" stroke="#edf1dc" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+</svg>

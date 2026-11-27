@@ -3,6 +3,8 @@ import {distanceKm,escapeHTML as e} from './core.js';
 const byId=new Map(facilityDatabase.features.map(item=>[item.id,item]));
 export const facilityKinds={all:'전체',toilets:'화장실',drinking_water:'식수대',parking:'주차장',shelter:'쉼터',restaurant:'식당',cafe:'카페',convenience:'편의점',information:'안내'};
 export function facilityReference(mountain,origin,route) {
+  const anchor=mountain.facilityStart;
+  if(origin==='start'&&anchor&&Number.isFinite(anchor.lat)&&Math.abs(anchor.lat)<=90&&Number.isFinite(anchor.lng)&&Math.abs(anchor.lng)<=180)return {...anchor,label:'코스 출발 안내소 등록 위치'};
   const points=route?.segments?.flat()||[];
   if(points.length&&origin==='start')return {...points[0],label:'선택 경로 출발점'};
   if(points.length&&origin==='end')return {...points.at(-1),label:'선택 경로 도착점'};

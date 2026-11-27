@@ -1,0 +1,265 @@
+package kr.seoultrail.app
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import org.json.JSONTokener
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// Android 기본 검사 API만 사용합니다. 기존 기록을 지우거나 서버 자료를 변경하지 않습니다.
+class CourseSmokeInstrumentation : Instrumentation() {
+    private var mockOffline=false
+    override fun onCreate(arguments: Bundle?) { mockOffline=arguments?.getString("mockOffline")=="true";super.onCreate(arguments); start() }
+    override fun onStart() {
+        val result = Bundle()
+        var activity: Activity? = null
+        var web: WebView? = null
+        var originalStore: String? = null
+        fun js(script: String): String {
+            val latch = CountDownLatch(1)
+            var value = ""
+            runOnMainSync { web!!.evaluateJavascript(script) { value = it; latch.countDown() } }
+            check(latch.await(10, TimeUnit.SECONDS)) { "JavaScript timeout" }
+            return value
+        }
+        fun until(script: String) {
+            val deadline = System.currentTimeMillis() + 30000
+            while (System.currentTimeMillis() < deadline) {
+                if (js(script) == "true") return
+                Thread.sleep(150)
+            }
+            error("Screen assertion failed: $script")
+        }
+        fun capture(name: String) {
+            waitForIdleSync()
+            Thread.sleep(1500) // WebView 화면 그리기가 완료된 뒤 캡처합니다.
+            val bitmap = uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+            val folder = File(targetContext.cacheDir, "course-check").apply { mkdirs() }
+            File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        fun scrollToSection(selector: String) {
+            repeat(10) {
+                if(js("document.querySelector("+org.json.JSONObject.quote(selector)+").getBoundingClientRect().top<300") != "true") {
+                    val metrics=targetContext.resources.displayMetrics
+                    val x=metrics.widthPixels*.5f
+                    val y=metrics.heightPixels*.78f
+                    val endY=metrics.heightPixels*.25f
+                    val down=android.os.SystemClock.uptimeMillis()
+                    fun touch(action: Int, position: Float) {
+                        val event=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,x,position,0)
+                        event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        uiAutomation.injectInputEvent(event,true);event.recycle()
+                    }
+                    touch(android.view.MotionEvent.ACTION_DOWN,y)
+                    for(step in 1..12){Thread.sleep(20);touch(android.view.MotionEvent.ACTION_MOVE,y+(endY-y)*step/12)}
+                    touch(android.view.MotionEvent.ACTION_UP,endY)
+                    Thread.sleep(350)
+                }
+            }
+        }
+        try {
+            activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            fun find(view: View): WebView? {
+                if (view is WebView) return view
+                if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
+                return null
+            }
+            runOnMainSync {
+                web = find(activity!!.window.decorView)
+                if(mockOffline){
+                    val target=web!!
+                    target.removeJavascriptInterface("AndroidTrail")
+                    target.addJavascriptInterface(object {
+                        @android.webkit.JavascriptInterface fun appVersion(): String = targetContext.packageManager.getPackageInfo(targetContext.packageName,0).versionName ?: ""
+                        @android.webkit.JavascriptInterface fun postMessage(message: String){
+                            val request=org.json.JSONObject(message)
+                            if(request.optString("action")=="api"){
+                                val reply=org.json.JSONObject().put("requestId",request.getString("requestId")).put("error","검사용 오프라인 통신")
+                                target.post { target.evaluateJavascript("window.onTrailAPI?.("+reply.toString()+")",null) }
+                            }
+                        }
+                    },"AndroidTrail")
+                    target.evaluateJavascript("document.documentElement.removeAttribute('data-app-ready')",null)
+                    target.reload()
+                }
+            }
+            result.putBoolean("mockOffline",mockOffline)
+            until("Boolean(document.querySelector('#mountain-grid article'))")
+            until("document.documentElement.getAttribute('data-app-ready')==='true'")
+            originalStore = JSONTokener(js("localStorage.getItem('seoul-trail-v1')")).nextValue() as? String
+            // 진행 중인 산행이 있으면 검사를 중단합니다.
+            check(js("!JSON.parse(localStorage.getItem('seoul-trail-v1')||'{}').activeSession") == "true") { "Active hike: test refused" }
+            val installedVersion = targetContext.packageManager.getPackageInfo(targetContext.packageName, 0).versionName
+            check(js("document.querySelector('.release-strip').textContent.includes(" + org.json.JSONObject.quote(installedVersion) + ")") == "true")
+            check(js("AndroidTrail.appVersion()===" + org.json.JSONObject.quote(installedVersion)) == "true")
+            capture("00-update-home")
+            check(js("document.querySelector('#results-count').textContent.includes('106개의 산')") == "true")
+            js("document.querySelector('#search').value='한라산';document.querySelector('#search').dispatchEvent(new Event('input',{bubbles:true}))")
+            until("document.querySelectorAll('#mountain-grid .mountain-card').length===1")
+            js("document.querySelector('#mountain-grid [data-action=\"detail\"]').click()")
+            until("Boolean(document.querySelector('.national-detail'))")
+            check(js("document.querySelector('.national-detail h1').textContent==='한라산'") == "true")
+            check(js("!document.querySelector('#main [data-action=\"start\"]')") == "true")
+            capture("07-national-hallasan")
+            js("document.querySelector('#national-preparation-details').open=true;document.querySelector('#national-weather-panel [data-action=\"weather-refresh\"]').click()")
+            until("document.querySelector('#national-weather-panel').textContent.includes('기상청 날씨 연결 준비 중')")
+            check(js("!document.querySelector('#national-weather-panel .weather-now')") == "true")
+            scrollToSection("#national-weather-panel")
+            capture("11-national-weather-pending")
+            result.putBoolean("nationalWeatherPendingTested",true)
+            check(js("document.querySelectorAll('#national-route-select option').length===5") == "true")
+            js("(()=>{const select=document.querySelector('#national-route-select');select.selectedIndex=1;select.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            until("document.querySelector('#national-route-preview').textContent.includes('15.33km')")
+            scrollToSection("#national-route-preview")
+            capture("09-national-gpx-preview")
+            result.putBoolean("nationalGPXPreviewTested",true)
+            js("document.querySelector('.national-facility-panel').open=true;const select=document.querySelector('#national-facility-radius');select.value='1.5';select.dispatchEvent(new Event('change',{bubbles:true}))")
+            until("document.querySelector('.national-facility-panel').open")
+            check(js("document.querySelectorAll('.national-facility-panel .facility-item').length>0") == "true")
+            scrollToSection(".national-facility-panel .facility-list")
+            capture("14-national-facilities")
+            js("(()=>{const kind=document.querySelector('#national-facility-kind');kind.value='parking';kind.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            check(js("document.querySelectorAll('.national-facility-panel .facility-item').length>0&&Array.from(document.querySelectorAll('.national-facility-panel .facility-item .tag')).every(el=>el.textContent==='주차장')") == "true")
+            js("(()=>{const kind=document.querySelector('#national-facility-kind');kind.value='restaurant';kind.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            check(js("document.querySelectorAll('.national-facility-panel .facility-item').length===0&&document.querySelector('.national-facility-panel').textContent.includes('실제 시설이 없다는 뜻은 아닙니다')") == "true")
+            check(js("Array.from(document.querySelectorAll('.national-facility-panel .facility-item .tag')).every(el=>el.textContent==='식당')") == "true")
+            js("const origin=document.querySelector('#national-facility-origin');origin.value='end';origin.dispatchEvent(new Event('change',{bubbles:true}))")
+            check(js("document.querySelector('#national-route-select').selectedIndex===1") == "true")
+            js("document.querySelector('.national-facility-panel').open=false")
+            result.putBoolean("nationalFacilitiesFilterTested",true)
+            js("document.querySelector('[data-action=\"national-gpx-compare\"]').click()")
+            js("(()=>{const select=document.querySelector('#national-route-select');select.selectedIndex=2;select.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            js("document.querySelector('[data-action=\"national-gpx-compare\"]').click()")
+            until("Boolean(document.querySelector('#national-gpx-comparison'))")
+            check(js("document.querySelectorAll('#national-gpx-comparison svg polyline').length>=2") == "true")
+            js("(()=>{const select=document.querySelector('#national-route-sort');select.value='short';select.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            check(js("document.querySelector('#national-route-select option').textContent.includes('7.89km')") == "true")
+            check(js("document.querySelector('#national-route-preview h3').textContent.includes('7.89km')") == "true")
+            check(js("document.querySelector('#national-route-preview a').href.startsWith('https://www.openstreetmap.org/?mlat=')") == "true")
+            scrollToSection("#national-gpx-comparison")
+            capture("10-national-gpx-compare")
+            result.putBoolean("nationalGPXComparisonTested",true)
+            val savedNationalRoute = js("document.querySelector('#national-route-select').value")
+            js("window.__savedNationalRoute=document.querySelector('#national-route-select').value;(()=>{const button=document.querySelector('[data-action=\"national-gpx-favorite\"]');if(button.getAttribute('aria-pressed')!=='true')button.click();return true;})()")
+            js("location.hash='my'")
+            until("Boolean(document.querySelector('.national-saved-panel'))")
+            check(js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).some(b=>b.dataset.id===window.__savedNationalRoute)") == "true")
+            scrollToSection(".national-saved-panel")
+            capture("12-national-saved-routes")
+            js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).find(b=>b.dataset.id===window.__savedNationalRoute).click()")
+            until("Boolean(document.querySelector('#national-route-select'))")
+            check(js("document.querySelector('#national-route-select').value===window.__savedNationalRoute") == "true")
+            js("document.documentElement.removeAttribute('data-app-ready');location.reload()")
+            until("document.documentElement.getAttribute('data-app-ready')==='true'")
+            check(js("document.querySelector('[data-action=\"national-gpx-favorite\"]')!==null") == "true")
+            js("location.hash='my'")
+            until("Boolean(document.querySelector('.national-saved-panel'))")
+            check(js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).some(b=>b.dataset.id==="+savedNationalRoute+")") == "true")
+            js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).find(b=>b.dataset.id==="+savedNationalRoute+").click()")
+            until("Boolean(document.querySelector('.national-detail'))")
+            result.putBoolean("nationalRouteFavoritePersistenceTested",true)
+            js("document.querySelector('[data-action=\"national-gpx-favorite\"]').click();location.hash='my'")
+            until("Boolean(document.querySelector('.national-saved-panel'))")
+            js("document.querySelector('[data-action=\"national-route-import\"]').click()")
+            until("Boolean(document.querySelector('#national-route-backup-file-form'))")
+            js("(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:'sangil-ttara-national-route-favorites',schemaVersion:1,favorites:["+savedNationalRoute+"]})],'test-national-favorites.json',{type:'application/json'}));const form=document.querySelector('#national-route-backup-file-form');form.querySelector('input').files=dt.files;form.requestSubmit();return true;})()")
+            until("Boolean(document.querySelector('#national-route-restore-form'))")
+            check(js("document.querySelector('#dialog-body').textContent.includes('추가 1개')") == "true")
+            capture("13-national-favorite-restore")
+            js("document.querySelector('#national-route-restore-form').requestSubmit()")
+            until("Boolean(document.querySelector('.national-saved-panel'))")
+            check(js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).some(b=>b.dataset.id==="+savedNationalRoute+")") == "true")
+            js("Array.from(document.querySelectorAll('.national-saved-panel [data-action=\"open-national-route\"]')).find(b=>b.dataset.id==="+savedNationalRoute+").click()")
+            until("Boolean(document.querySelector('.national-detail'))")
+            result.putBoolean("nationalRouteBackupRestoreTested",true)
+            js("document.querySelectorAll('.reference-course [data-action=\"national-compare\"]')[0].click()")
+            js("document.querySelectorAll('.reference-course [data-action=\"national-compare\"]')[1].click()")
+            until("Boolean(document.querySelector('.national-detail .course-comparison'))")
+            scrollToSection(".course-table-scroll")
+            capture("08-national-comparison")
+            js("location.hash='home'")
+            until("Boolean(document.querySelector('#search'))")
+            js("document.querySelector('#search').value='';document.querySelector('#search').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#discovery-region').value='제주';document.querySelector('#discovery-region').dispatchEvent(new Event('change',{bubbles:true}))")
+            until("document.querySelectorAll('#mountain-grid .mountain-card').length===1")
+            check(js("document.querySelector('#mountain-grid').textContent.includes('한라산')") == "true")
+            js("document.querySelector('#discovery-region').value='all';document.querySelector('#discovery-region').dispatchEvent(new Event('change',{bubbles:true}))")
+            result.putBoolean("nationalSearchAndRegionTested",true)
+            js("document.querySelector('[data-action=\"open-courses\"]').click()")
+            until("document.querySelectorAll('.course-option').length===4")
+            capture("01-courses")
+            js("(()=>{const button=document.querySelector('[data-action=\"course-favorite\"][data-id=\"bukhan-baegundae\"]');if(button.getAttribute('aria-pressed')!=='true')button.click();return true;})()")
+            check(js("(()=>{const s=JSON.parse(localStorage.getItem('seoul-trail-v1'));return s.coursePersonal[s.user?.id||'guest'].favorites.includes('bukhan-baegundae');})()") == "true")
+            js("location.hash='my'")
+            until("Boolean(document.querySelector('.personal-course-row'))")
+            scrollToSection(".personal-courses")
+            capture("06-personal-courses")
+            js("location.hash='courses'")
+            until("document.querySelectorAll('.course-option').length===4")
+            js("document.querySelector('.course-option h3 a').click()")
+            until("Boolean(document.querySelector('.course-nearby'))")
+            check(js("document.querySelector('.course-arrival').textContent.includes('백운대탐방지원센터')") == "true")
+            js("document.querySelector('[data-action=\"plan\"][data-course-id=\"bukhan-baegundae\"]').click()")
+            until("Boolean(document.querySelector('#plan-form')||document.querySelector('#login-form'))")
+            if(mockOffline){
+                js("(()=>{const form=document.querySelector('#login-form');if(form){form.querySelector('[name=nickname]').value='코스일정검사';form.requestSubmit();}return Boolean(form);})()")
+                until("Boolean(document.querySelector('#plan-form'))")
+            }
+            result.putString("planDialogState",js("JSON.stringify({login:!!document.querySelector('#login-form'),password:!!document.querySelector('#login-form [name=password]'),plan:!!document.querySelector('#plan-form'),storage:document.querySelector('#plan-form [data-plan-storage]')?.getAttribute('data-plan-storage')})"))
+            capture("05-course-plan-form")
+            val localPlan=js("Boolean(document.querySelector('#plan-form [data-plan-storage=\"device\"]'))") == "true"
+            result.putBoolean("localCoursePlanSaved",localPlan)
+            if(localPlan){
+                capture("05-course-plan-form")
+                js("document.querySelector('#plan-form [name=title]').value='코스 일정 기능 검사';document.querySelector('#plan-form [name=date]').value='2026-12-20';document.querySelector('#plan-form').requestSubmit()")
+                until("Boolean(document.querySelector('.plan-course-summary'))")
+                check(js("JSON.parse(localStorage.getItem('seoul-trail-v1')).plans.some(p=>p.title==='코스 일정 기능 검사'&&p.courseId==='bukhan-baegundae'&&p.storage==='device')") == "true")
+                js("location.hash='course/bukhan-baegundae'")
+                until("Boolean(document.querySelector('.course-nearby'))")
+            }else{js("document.querySelector('#dialog [data-action=\"close\"]').click()")}
+            js("document.querySelector('#course-facility-radius').value='0.5';document.querySelector('#course-facility-radius').dispatchEvent(new Event('change',{bubbles:true}))")
+            until("document.querySelector('#course-facility-radius').value==='0.5'")
+            js("document.querySelector('[data-action=\"course-facility-filter\"][data-kind=\"restaurant\"]').click()")
+            until("document.querySelector('[data-kind=\"restaurant\"]').getAttribute('aria-pressed')==='true'")
+            js("document.querySelector('#course-facility-radius').value='1';document.querySelector('#course-facility-radius').dispatchEvent(new Event('change',{bubbles:true}))")
+            until("document.querySelector('#course-facility-radius').value==='1'")
+            scrollToSection(".course-nearby")
+            result.putString("facilitiesScroll",js("window.scrollY"))
+            capture("04-course-facilities")
+            js("document.querySelector('a[href=\"#courses\"]').click()")
+            until("document.querySelectorAll('.course-option').length===4")
+            js("document.querySelector('[data-action=\"compare-toggle\"][data-id=\"bukhan-baegundae\"]').click()")
+            js("document.querySelector('[data-action=\"compare-toggle\"][data-id=\"bukhan-fortress\"]').click()")
+            js("document.querySelector('[data-action=\"compare-open\"]').click()")
+            until("document.querySelectorAll('.course-comparison thead th').length===3")
+            capture("02-compare")
+            js("document.querySelector('[data-action=\"choose-course\"][data-id=\"bukhan-baegundae\"]').click()")
+            until("Boolean(document.querySelector('[data-action=\"start\"]:disabled'))")
+            check(js("document.querySelector('.recording').textContent.includes('1.9')") == "true")
+            check(js("getComputedStyle(document.querySelector('.map-tools')).display==='none'") == "true")
+            capture("03-selected")
+            js("document.querySelector('[data-action=\"reset-course\"]').click()")
+            until("Boolean(document.querySelector('[data-action=\"start\"]:not(:disabled)'))")
+            result.putString("result", "PASS: installed version matches screen, home entry, favorite persistence and personal list, course start facilities and filters, 4 courses, comparison, selection, GPS guard, legacy switch")
+            result.putString("screenshots", "course-check/01-courses.png,02-compare.png,03-selected.png")
+            result.putBoolean("passed", true)
+        } catch (error: Throwable) {
+            result.putBoolean("passed", false)
+            result.putString("error", error.toString())
+        } finally {
+            if (originalStore != null && web != null) {
+                val quoted = org.json.JSONObject.quote(originalStore)
+                js("localStorage.setItem('seoul-trail-v1',$quoted)")
+            }
+            activity?.let { runOnMainSync { it.finish() } }
+        }
+        finish(if (result.getBoolean("passed")) Activity.RESULT_OK else Activity.RESULT_CANCELED, result)
+    }
+}

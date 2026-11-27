@@ -1,6 +1,6 @@
 import {serverOrigin} from './server-config.js';
 // 웹은 동일 출처 쿠키, 앱은 OS의 HTTPS 통신·보호 저장소를 사용합니다.
-export const backend = { available: false, user: null, error: null };
+export const backend = { available: false, user: null, error: null, features:{} };
 const requests = new Map();
 let sequence = 0;
 const isNative = () => Boolean(globalThis.AndroidTrail || globalThis.webkit?.messageHandlers?.trail);
@@ -60,8 +60,9 @@ export async function connectBackend() {
     const health = await apiRequest('health');
     if (!['local-server', 'https-server'].includes(health.mode)) throw Error('지원하는 서버가 아닙니다.');
     const session = await apiRequest('auth/session');
+    backend.features=health.features&&typeof health.features==='object'?health.features:{};
     backend.user = session.user;
     backend.available = true;
     backend.error = null;
-  } catch (error) { backend.available = false; backend.user = null; backend.error = error.message; }
+  } catch (error) { backend.features={};backend.available = false; backend.user = null; backend.error = error.message; }
 }

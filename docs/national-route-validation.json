@@ -1,0 +1,559 @@
+{
+  "source": {
+    "title": "한국등산트레킹지원센터_산림청 100대명산",
+    "url": "https://www.data.go.kr/data/15098177/fileData.do",
+    "fileDate": "2022-01-12",
+    "portalModifiedAt": "2025-09-03",
+    "retrievedAt": "2026-11-27",
+    "license": "이용허락범위 제한 없음",
+    "notice": "2022년 공개 GPX입니다. 현재 통제·예약·시설·안전 상태는 미확인입니다. 지도 미리보기 전용이며 산행 안내로 사용하지 마세요."
+  },
+  "files": 607,
+  "accepted": 597,
+  "rejected": [
+    {
+      "file": "금정산/금정산_0000000007.gpx",
+      "reason": "300m 초과 좌표 간격"
+    },
+    {
+      "file": "두타산/두타산_0000000001.gpx",
+      "reason": "산 위치와 15km 이상 차이"
+    },
+    {
+      "file": "두타산/두타산_0000000002.gpx",
+      "reason": "산 위치와 15km 이상 차이"
+    },
+    {
+      "file": "두타산/두타산_0000000003.gpx",
+      "reason": "산 위치와 15km 이상 차이"
+    },
+    {
+      "file": "두타산/두타산_0000000004.gpx",
+      "reason": "산 위치와 15km 이상 차이"
+    },
+    {
+      "file": "변산/변산_0000000001.gpx",
+      "reason": "300m 초과 좌표 간격"
+    },
+    {
+      "file": "북한산/북한산_0000000053.gpx",
+      "reason": "300m 초과 좌표 간격"
+    },
+    {
+      "file": "삼악산/삼악산_0000000005.gpx",
+      "reason": "300m 초과 좌표 간격"
+    },
+    {
+      "file": "삼악산/삼악산_0000000013.gpx",
+      "reason": "300m 초과 좌표 간격"
+    },
+    {
+      "file": "지리산/지리산_0000000002.gpx",
+      "reason": "산 위치와 15km 이상 차이"
+    }
+  ],
+  "coverage": [
+    {
+      "id": "national-8f200f7c7818",
+      "name": "가리산",
+      "routes": 2
+    },
+    {
+      "id": "national-c02fb954271f",
+      "name": "가리왕산",
+      "routes": 2
+    },
+    {
+      "id": "national-e7771945189f",
+      "name": "가야산",
+      "routes": 5
+    },
+    {
+      "id": "national-708445fa19d1",
+      "name": "가지산",
+      "routes": 4
+    },
+    {
+      "id": "national-43709c95d8f9",
+      "name": "감악산",
+      "routes": 9
+    },
+    {
+      "id": "national-e2c8cf1a3e0f",
+      "name": "강천산",
+      "routes": 5
+    },
+    {
+      "id": "national-1e4b0b5c9930",
+      "name": "계룡산",
+      "routes": 5
+    },
+    {
+      "id": "national-1968a5c6f79b",
+      "name": "계방산",
+      "routes": 2
+    },
+    {
+      "id": "national-5270f45f7744",
+      "name": "공작산",
+      "routes": 10
+    },
+    {
+      "id": "national-625b6f43e72a",
+      "name": "관악산",
+      "routes": 21
+    },
+    {
+      "id": "national-9579bc3ca6b3",
+      "name": "구병산",
+      "routes": 1
+    },
+    {
+      "id": "national-a3d2891dd9db",
+      "name": "금산",
+      "routes": 1
+    },
+    {
+      "id": "national-33e7d7e79d40",
+      "name": "금수산",
+      "routes": 6
+    },
+    {
+      "id": "national-9abca7d22833",
+      "name": "금오산",
+      "routes": 15
+    },
+    {
+      "id": "national-45b9d4665b18",
+      "name": "금정산",
+      "routes": 36
+    },
+    {
+      "id": "national-0aebb78e2a80",
+      "name": "깃대봉",
+      "routes": 1
+    },
+    {
+      "id": "national-72640ef7e3bf",
+      "name": "남산",
+      "routes": 5
+    },
+    {
+      "id": "national-bc13c1af3629",
+      "name": "내연산",
+      "routes": 5
+    },
+    {
+      "id": "national-24f99addb790",
+      "name": "내장산",
+      "routes": 4
+    },
+    {
+      "id": "national-053ad3aff121",
+      "name": "대둔산",
+      "routes": 1
+    },
+    {
+      "id": "national-dea9248eacce",
+      "name": "대암산",
+      "routes": 1
+    },
+    {
+      "id": "national-97822c7a9059",
+      "name": "대야산",
+      "routes": 3
+    },
+    {
+      "id": "national-a317c6ef91ce",
+      "name": "덕숭산",
+      "routes": 4
+    },
+    {
+      "id": "national-bddc6b42e3a5",
+      "name": "덕유산",
+      "routes": 10
+    },
+    {
+      "id": "national-dc941877484f",
+      "name": "덕항산",
+      "routes": 2
+    },
+    {
+      "id": "national-891d6be2f422",
+      "name": "도락산",
+      "routes": 1
+    },
+    {
+      "id": "national-aa1f172673cf",
+      "name": "도봉산",
+      "routes": 19
+    },
+    {
+      "id": "national-8b935c48a4c2",
+      "name": "두륜산",
+      "routes": 4
+    },
+    {
+      "id": "national-509c1d056512",
+      "name": "두타산",
+      "routes": 0
+    },
+    {
+      "id": "national-1ff343af0e33",
+      "name": "마니산",
+      "routes": 3
+    },
+    {
+      "id": "national-0a47ab82c644",
+      "name": "마이산",
+      "routes": 6
+    },
+    {
+      "id": "national-060e92a1a1f6",
+      "name": "명성산",
+      "routes": 1
+    },
+    {
+      "id": "national-ca5cf90b29de",
+      "name": "명지산",
+      "routes": 4
+    },
+    {
+      "id": "national-93fcc04cbbc3",
+      "name": "모악산",
+      "routes": 3
+    },
+    {
+      "id": "national-27fdf50c2c2c",
+      "name": "무등산",
+      "routes": 31
+    },
+    {
+      "id": "national-35ce5ee4df4e",
+      "name": "무학산",
+      "routes": 6
+    },
+    {
+      "id": "national-f43093901252",
+      "name": "미륵산",
+      "routes": 6
+    },
+    {
+      "id": "national-c1922381babc",
+      "name": "민주지산",
+      "routes": 3
+    },
+    {
+      "id": "national-747de74ba972",
+      "name": "방장산",
+      "routes": 3
+    },
+    {
+      "id": "national-8baef61ae31d",
+      "name": "방태산",
+      "routes": 1
+    },
+    {
+      "id": "national-324f88e93123",
+      "name": "백덕산",
+      "routes": 4
+    },
+    {
+      "id": "national-255ecbfdf8b2",
+      "name": "백암산",
+      "routes": 4
+    },
+    {
+      "id": "national-8c68a117b08d",
+      "name": "백운산(광양)",
+      "routes": 8
+    },
+    {
+      "id": "national-1da9834e3e46",
+      "name": "백운산(정선)",
+      "routes": 2
+    },
+    {
+      "id": "national-063365b98fd9",
+      "name": "백운산(포천)",
+      "routes": 6
+    },
+    {
+      "id": "national-d2668fb0c757",
+      "name": "변산",
+      "routes": 4
+    },
+    {
+      "id": "national-6bb6b0e62a92",
+      "name": "북한산",
+      "routes": 35
+    },
+    {
+      "id": "national-4b5cc4946515",
+      "name": "비슬산",
+      "routes": 5
+    },
+    {
+      "id": "national-cc06993d4b75",
+      "name": "삼악산",
+      "routes": 15
+    },
+    {
+      "id": "national-1706de667ae8",
+      "name": "서대산",
+      "routes": 5
+    },
+    {
+      "id": "national-305403631c66",
+      "name": "선운산",
+      "routes": 5
+    },
+    {
+      "id": "national-e63a12657765",
+      "name": "설악산",
+      "routes": 8
+    },
+    {
+      "id": "national-735de368f0eb",
+      "name": "성인봉",
+      "routes": 4
+    },
+    {
+      "id": "national-c24e64c5450e",
+      "name": "소백산",
+      "routes": 9
+    },
+    {
+      "id": "national-3011dab674bd",
+      "name": "소요산",
+      "routes": 8
+    },
+    {
+      "id": "national-23d487bae84d",
+      "name": "속리산",
+      "routes": 3
+    },
+    {
+      "id": "national-56677eb39aa1",
+      "name": "신불산",
+      "routes": 17
+    },
+    {
+      "id": "national-dc2044df6e7b",
+      "name": "연화산",
+      "routes": 2
+    },
+    {
+      "id": "national-c0bf6bbdbf2b",
+      "name": "오대산",
+      "routes": 4
+    },
+    {
+      "id": "national-f57cec5716be",
+      "name": "오봉산",
+      "routes": 2
+    },
+    {
+      "id": "national-d1f49aa6f30d",
+      "name": "용문산",
+      "routes": 5
+    },
+    {
+      "id": "national-ebfbd81aec73",
+      "name": "용화산",
+      "routes": 8
+    },
+    {
+      "id": "national-972388141f18",
+      "name": "운문산",
+      "routes": 9
+    },
+    {
+      "id": "national-236ea4b6bef2",
+      "name": "운악산",
+      "routes": 6
+    },
+    {
+      "id": "national-b136489bf428",
+      "name": "운장산",
+      "routes": 1
+    },
+    {
+      "id": "national-0d0235af9e61",
+      "name": "월악산",
+      "routes": 4
+    },
+    {
+      "id": "national-0fab41f37e97",
+      "name": "월출산",
+      "routes": 5
+    },
+    {
+      "id": "national-15bc24fe3fcc",
+      "name": "유명산",
+      "routes": 8
+    },
+    {
+      "id": "national-36e6c9df58e9",
+      "name": "응봉산",
+      "routes": 1
+    },
+    {
+      "id": "national-d25ffd982153",
+      "name": "장안산",
+      "routes": 1
+    },
+    {
+      "id": "national-ab21b3096fe0",
+      "name": "재약산",
+      "routes": 14
+    },
+    {
+      "id": "national-ce15cea777bd",
+      "name": "적상산",
+      "routes": 1
+    },
+    {
+      "id": "national-23ba4286b025",
+      "name": "점봉산",
+      "routes": 1
+    },
+    {
+      "id": "national-0f3e4bfc7a4f",
+      "name": "조계산",
+      "routes": 2
+    },
+    {
+      "id": "national-775f6535e2b5",
+      "name": "주왕산",
+      "routes": 1
+    },
+    {
+      "id": "national-c026d40445e5",
+      "name": "주흘산",
+      "routes": 6
+    },
+    {
+      "id": "national-8ccc33ae3326",
+      "name": "지리산",
+      "routes": 4
+    },
+    {
+      "id": "national-4f2c6b5b0a61",
+      "name": "지리산(통영)",
+      "routes": 1
+    },
+    {
+      "id": "national-8939253f9ca2",
+      "name": "천관산",
+      "routes": 6
+    },
+    {
+      "id": "national-3db9098631be",
+      "name": "천마산",
+      "routes": 7
+    },
+    {
+      "id": "national-65d5e9642d73",
+      "name": "천성산",
+      "routes": 2
+    },
+    {
+      "id": "national-aef2eb8669d3",
+      "name": "천태산",
+      "routes": 2
+    },
+    {
+      "id": "national-e84f20fe7854",
+      "name": "청량산",
+      "routes": 3
+    },
+    {
+      "id": "national-61852c88ae72",
+      "name": "추월산",
+      "routes": 4
+    },
+    {
+      "id": "national-1949100d43c7",
+      "name": "축령산",
+      "routes": 4
+    },
+    {
+      "id": "national-7892c7ed09d2",
+      "name": "치악산",
+      "routes": 7
+    },
+    {
+      "id": "national-76fa8951e138",
+      "name": "칠갑산",
+      "routes": 4
+    },
+    {
+      "id": "national-7c2f44bee9aa",
+      "name": "태백산",
+      "routes": 6
+    },
+    {
+      "id": "national-54a84a4e1ce1",
+      "name": "태화산",
+      "routes": 3
+    },
+    {
+      "id": "national-ec202d0cb98d",
+      "name": "팔공산",
+      "routes": 20
+    },
+    {
+      "id": "national-d6af44f721d7",
+      "name": "팔봉산",
+      "routes": 1
+    },
+    {
+      "id": "national-be7c1ed0aa35",
+      "name": "팔영산",
+      "routes": 2
+    },
+    {
+      "id": "national-17874a8786b0",
+      "name": "한라산",
+      "routes": 5
+    },
+    {
+      "id": "national-b5c36cea2ff0",
+      "name": "화악산",
+      "routes": 6
+    },
+    {
+      "id": "national-017d3716502c",
+      "name": "화왕산",
+      "routes": 5
+    },
+    {
+      "id": "national-12b35e3b59d2",
+      "name": "황매산",
+      "routes": 4
+    },
+    {
+      "id": "national-7fdb2e9ba7be",
+      "name": "황석산",
+      "routes": 10
+    },
+    {
+      "id": "national-9cae3bdbcf64",
+      "name": "황악산",
+      "routes": 8
+    },
+    {
+      "id": "national-be0e38fce0ba",
+      "name": "황장산",
+      "routes": 1
+    },
+    {
+      "id": "national-e01c16c2c2a2",
+      "name": "희양산",
+      "routes": 8
+    }
+  ],
+  "mountainsWithRoutes": 99,
+  "mountainsWithThreeOrMore": 71
+}

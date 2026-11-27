@@ -1,4 +1,5 @@
 export const weatherSource = { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'https://creativecommons.org/licenses/by/4.0/' };
+export const kmaWeatherSource={name:'기상청 단기예보',url:'https://www.weather.go.kr/w/weather/forecast/short-term.do',licence:'https://www.data.go.kr/data/15084084/openapi.do'};
 export const WEATHER_FRESH_MS = 15 * 60000;
 export const WEATHER_MAX_AGE_MS = 6 * 3600000;
 export function weatherLabel(code) {
@@ -39,7 +40,7 @@ export function parseForecast(raw,mountainId,fetchedAt=Date.now()) {
 export function weatherAge(data,now=Date.now()) {
   if (!data || !Number.isFinite(data.fetchedAt) || !Number.isFinite(data.modelTime) || data.fetchedAt > now+300000 || data.modelTime > now+3600000) return 'expired';
   if (now-data.fetchedAt>WEATHER_MAX_AGE_MS || now-data.modelTime>WEATHER_MAX_AGE_MS) return 'expired';
-  return now-data.fetchedAt>WEATHER_FRESH_MS || now-data.modelTime>90*60000 ? 'stale' : 'fresh';
+  return now-data.fetchedAt>WEATHER_FRESH_MS || now-data.modelTime>(data.provider==='kma'?4*3600000:90*60000) ? 'stale' : 'fresh';
 }
 export async function fetchForecast(mountain,{fetcher=globalThis.fetch,now=Date.now}={}) {
   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);

@@ -1,3 +1,4 @@
+import {planCourseFields} from './plan-course.js';
 export function escapeHTML(value='') { return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 export function distanceKm(a,b) {
   const r=Math.PI/180, dlat=(b.lat-a.lat)*r, dlng=(b.lng-a.lng)*r;
@@ -17,14 +18,14 @@ export function recommend(items, profile, favorites=[], records=[]) {
 }
 export function encodePlan(plan) {
   const {id,mountainId,title,date,time,place}=plan;
-  const bytes=new TextEncoder().encode(JSON.stringify({id,mountainId,title,date,time,place}));
+  const bytes=new TextEncoder().encode(JSON.stringify({id,mountainId,title,date,time,place,...planCourseFields(plan)}));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 export function decodePlan(encoded, mountains) {
   if(!encoded || encoded.length>6000) throw Error('잘못된 공유 링크입니다.');
   const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(encoded.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
   if(typeof value.id!=='string'||value.id.length>80||!mountains.some(m=>m.id===value.mountainId)||typeof value.title!=='string'||!value.title.trim()||value.title.length>80||!validSchedule(value.date,value.time)||typeof value.place!=='string'||!value.place.trim()||value.place.length>120) throw Error('일정 형식을 확인해 주세요.');
-  return {id:value.id,mountainId:value.mountainId,title:value.title,date:value.date,time:value.time,place:value.place,responses:[]};
+  return {id:value.id,mountainId:value.mountainId,title:value.title,date:value.date,time:value.time,place:value.place,...planCourseFields(value),responses:[]};
 }
 export function formatTime(minutes) { const n=Math.round(minutes); return `${Math.floor(n/60)?Math.floor(n/60)+'시간 ':''}${n%60?n%60+'분':''}`.trim() || '0분'; }
 export function validFix(fix) {return fix && Number.isFinite(fix.lat)&&Number.isFinite(fix.lng)&&Math.abs(fix.lat)<=90&&Math.abs(fix.lng)<=180&&Number.isFinite(fix.accuracy)&&fix.accuracy>=0&&fix.accuracy<=80;}

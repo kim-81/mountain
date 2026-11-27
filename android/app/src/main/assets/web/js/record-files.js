@@ -21,7 +21,7 @@ function cleanRecord(record, mountains, pointBudget) {
     previous = point.time;
     return { lat: point.lat, lng: point.lng, time: point.time, accuracy: point.accuracy };
   });
-  return { id: record.id, mountainId: record.mountainId, startedAt: record.startedAt, date: record.date, km: record.km, minutes: record.minutes, complete: record.complete, points };
+  return { id: record.id, mountainId: record.mountainId, startedAt: record.startedAt, date: record.date, km: record.km, minutes: record.minutes, complete: record.mode==='record-only'?false:record.complete, ...(record.mode==='record-only'?{mode:'record-only'}:{}), points };
 }
 export function parseRecordBackup(text, mountains) {
   requireValue(typeof text === 'string' && textBytes(text) <= MAX_BYTES, '16MB 이하의 기록 JSON 파일을 선택해 주세요.');

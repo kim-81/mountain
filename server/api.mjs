@@ -1,3 +1,4 @@
+import {planCourseFields} from '../web/js/plan-course.js';
 import { passwordHash, passwordMatches, newId, tokenHash } from './database.mjs';
 import projectPackage from '../package.json' with {type:'json'};
 import { catalogMountains } from '../web/js/catalog.js';
@@ -83,10 +84,10 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const expectedOrigin = publicOrigin || `${request.socket.encrypted ? 'https' : 'http'}://${request.headers.host}`;
         assert((nativeRequest(request) || request.headers.origin === expectedOrigin) && request.headers['x-sangil-request'] === '1', '현재 앱에서 보낸 요청만 처리할 수 있습니다.', 403);
       }
-      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version }); return true; }
+      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version,features:{coursePlans:1,kmaWeather:1} }); return true; }
       const noticeMatch=url.pathname.match(/^\/api\/notices\/(knps|seoultrail|citywall)$/);
       if(noticeMatch&&method==='GET'){send(response,200,{notices:await noticeService(noticeMatch[1])});return true;}
-      const weatherMatch=url.pathname.match(/^\/api\/weather\/([a-z]+)$/);
+      const weatherMatch=url.pathname.match(/^\/api\/weather\/([a-z0-9-]{1,64})$/);
       if(weatherMatch&&method==='GET'){send(response,200,{weather:await weatherService(weatherMatch[1])});return true;}
       if (url.pathname === '/api/auth/session' && method === 'GET') {
         const user = getUser(request);
@@ -170,7 +171,8 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         assert(user, '로그인이 필요합니다.', 401);
         const input = await readJSON(request, 8192);
         assert(mountainValid(input.mountainId) && textValid(input.title, 80) && textValid(input.place, 120) && calendarValid(input.date, input.time), '일정의 코스·날짜·시간·장소를 확인해 주세요.');
-        const content = { mountainId: input.mountainId, title: input.title.trim(), date: input.date, time: input.time, place: input.place.trim() };
+        let courseFields;try{courseFields=planCourseFields(input);}catch(error){throw new APIError(400,error.message);}
+        const content = { ...courseFields, mountainId: input.mountainId, title: input.title.trim(), date: input.date, time: input.time, place: input.place.trim() };
         const id = input.id || newId();
         assert(/^[a-f0-9]{32}$/.test(id),'일정 번호가 올바르지 않습니다.');
         const previous=db.prepare('SELECT owner_id,content FROM plans WHERE id=?').get(id);

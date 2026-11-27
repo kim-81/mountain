@@ -21,3 +21,12 @@ outputs/*
 !outputs/sangil-ttara-0.8.7-debug.apk
 !outputs/sangil-ttara-0.8.7-debug.apk.sha256
 !outputs/android-build-report-0.8.7.json
+
+# 기상청 등 서버 인증키는 저장소에 올리지 않습니다.
+.env
+.env.*
+!.env.example
+# 공식 GPX 원본과 시설 조회 중간 캐시는 로컬에 보관합니다.
+# 앱 실행/검사는 가공한 공개 데이터와 문서를 사용합니다.
+/data-sources/national/gpx-20220112/
+/data-sources/national/facilities/*-part-*.json

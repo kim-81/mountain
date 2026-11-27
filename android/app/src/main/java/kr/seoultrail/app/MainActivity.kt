@@ -42,6 +42,14 @@ class MainActivity : Activity() {
         }
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        // 화면 캐시만 갱신합니다. 산행 기록과 localStorage는 삭제하지 않습니다.
+        web.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+        val screenPrefs = getSharedPreferences("screen-version", MODE_PRIVATE)
+        if (screenPrefs.getString("version", null) != installedVersion) {
+            web.clearCache(true)
+            screenPrefs.edit().putString("version", installedVersion).apply()
+        }
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = true
         web.addJavascriptInterface(Bridge(), "AndroidTrail")
@@ -72,9 +80,10 @@ class MainActivity : Activity() {
                 }, 201); true } catch (_: Exception) { fileCallback?.onReceiveValue(null); fileCallback=null; false }
             }
         }
-        web.loadUrl("$origin/index.html")
+        web.loadUrl("$origin/index.html?v=$installedVersion")
     }
     inner class Bridge {
+        @JavascriptInterface fun appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
         @JavascriptInterface fun postMessage(message: String) { runOnUiThread {
             val action = runCatching { JSONObject(message).getString("action") }.getOrDefault("")
             if (action == "start") pendingConfig = message

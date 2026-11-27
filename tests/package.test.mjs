@@ -19,7 +19,7 @@ test('오프라인 캐시 목록의 모든 파일이 실제로 존재한다',asy
 test('두 네이티브 앱에 외부 번들러 없이 생성한 스크립트가 포함된다',async()=>{
   for(const folder of ['android/app/src/main/assets/web/','ios/SeoulTrail/web/']){
     const html=await fs.readFile(new URL(folder+'index.html',root),'utf8');
-    assert.ok(html.includes('src="js/native-bundle.js"'));
+    assert.match(html,/src="js\/native-bundle\.js\?v=[0-9.]+"/);
     const script=await fs.readFile(new URL(folder+'js/native-bundle.js',root),'utf8');
     assert.doesNotThrow(()=>new vm.Script(script));
   }

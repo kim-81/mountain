@@ -1,0 +1,25 @@
+import {nationalRoutesPanel} from './national-routes.js';
+import {catalogMountains} from './catalog.js';
+import {nationalDataset} from './national-data.js';
+import {escapeHTML as e} from './core.js';
+
+export const nationalSource=nationalDataset.source;
+const matchedIds=new Map(nationalDataset.mountains.map(m=>[m.id,catalogMountains.find(existing=>existing.name===m.name)?.id||m.id]));
+export const nationalMountains=nationalDataset.mountains.map(m=>({...m,id:matchedIds.get(m.id)}));
+export const discoveryMountains=[...catalogMountains.map(m=>({...m,regions:nationalMountains.find(n=>n.id===m.id)?.regions||['서울']})),...nationalMountains.filter(m=>!catalogMountains.some(existing=>existing.id===m.id)).map(m=>({...m,district:m.address,tint:'forest',title:'전국 명산 공개자료 · 현행 코스 대조 전',mood:'명산 정보·교통·참고 코스',discoveryOnly:true,level:null,minutes:null,km:null,sourceUrl:nationalSource.url}))];
+export const discoveryRegions=[...new Set(discoveryMountains.flatMap(m=>m.regions))].sort((a,b)=>a.localeCompare(b,'ko'));
+export function nationalMountain(id){return nationalMountains.find(m=>m.id===id)||null;}
+export function matchesDiscovery(mountain,query='',region='all'){
+ const normalize=value=>String(value||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+ const aliases={서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',광주:'광주광역시',대전:'대전광역시',울산:'울산광역시',제주:'제주특별자치도',강원:'강원특별자치도 강원도',전북:'전북특별자치도 전라북도',경기:'경기도',충북:'충청북도',충남:'충청남도',전남:'전라남도',경북:'경상북도',경남:'경상남도'};
+ const haystack=normalize([mountain.name,mountain.district,mountain.mood,...mountain.regions.map(r=>r+' '+(aliases[r]||''))].join(' '));
+ return (region==='all'||mountain.regions.includes(region))&&haystack.includes(normalize(query));
+}
+const paragraphs=text=>String(text||'원문 미제공').split('\n').filter(Boolean).map(line=>'<p>'+e(line)+'</p>').join('');
+export function nationalMountainPage(id,compared=[],routeId='',routeOptions={},preparationHTML=''){
+ const m=nationalMountain(id);if(!m)return '<section class="panel"><h1>산 정보를 찾지 못했어요</h1><a href="#home">검색으로 돌아가기</a></section>';
+ const rows=m.referenceCourses;const selected=rows.filter(c=>compared.includes(c.id)).slice(0,3);
+ const mapSearch='https://map.naver.com/p/search/'+encodeURIComponent(m.name+' '+m.address.split(',')[0]);
+ const comparison=selected.length>=2?`<div class="course-table-scroll"><table class="course-comparison"><caption>${e(m.name)} 공개자료 코스 비교 · 현행 경로 미대조</caption><thead><tr><th>항목</th>${selected.map(c=>'<th>'+e(c.label)+'</th>').join('')}</tr></thead><tbody><tr><th>경유 안내</th>${selected.map(c=>'<td>'+e(c.pathText)+'</td>').join('')}</tr><tr><th>원문 시간</th>${selected.map(c=>'<td>'+e(c.timeText)+'</td>').join('')}</tr><tr><th>기준</th>${selected.map(c=>'<td>'+e(c.basis)+'</td>').join('')}</tr><tr><th>GPS 안내</th>${selected.map(()=>'<td>미제공</td>').join('')}</tr></tbody></table></div>`:'';
+ return `<section class="national-detail"><a class="small-link" href="#home">← 전국 산 찾기</a><div class="course-hero compact"><span class="eyebrow">NATIONAL MOUNTAIN COLLECTION</span><h1>${e(m.name)}</h1><p>${e(m.address)}</p><p>산 높이 ${m.elevation?e(m.elevation)+'m':'원문 미제공'} · 산의 높이는 코스 상승량과 다릅니다.</p></div><div class="course-basis"><b>공개자료 참고 정보 · 현재 탐방 가능 여부 미확인</b><p>${e(nationalSource.notice)}</p><p>자료 파일 기준 ${e(nationalSource.fileDate)} / 포털 수정 ${e(nationalSource.portalModifiedAt)}. 포털 수정일이 코스 전체의 현장 확인일을 뜻하지 않습니다.</p></div><div class="button-row"><a class="primary" href="${mapSearch}" target="_blank" rel="noopener">지도에서 위치·교통 확인 ↗</a><a class="outline" href="${nationalSource.url}" target="_blank" rel="noopener">공식 공개자료 ↗</a></div>${preparationHTML}<section class="panel"><h2>산 소개</h2>${paragraphs(m.selectionReason)}<details><summary>산 개요·산행 포인트 원문 보기</summary>${paragraphs(m.overview)}${paragraphs(m.hikingPoints)}</details></section>${nationalRoutesPanel(m.name,routeId,routeOptions)}<section class="panel"><h2>참고 코스 ${rows.length}개</h2><p>원문에 실린 동선을 정리했습니다. 2~3개를 담으면 비교할 수 있습니다. 거리·시간·편도/왕복 기준·예약·통제는 현재 공식 안내와 추가 대조해야 합니다.</p>${rows.map((c,index)=>`<article class="reference-course"><span class="tag">참고 코스 ${index+1} · ${e(c.label)}</span><h3>${e(c.timeText)}</h3><p>${e(c.pathText)}</p><small>${e(c.basis)} · GPS 선형 경로 미제공</small><button class="outline" data-action="national-compare" data-mountain="${m.id}" data-id="${c.id}" aria-pressed="${compared.includes(c.id)}">${compared.includes(c.id)?'✓ 비교에 담음':'+ 비교에 담기'}</button></article>`).join('')||'<p>원문에 표 형식의 코스가 없습니다.</p>'}${comparison}<p class="muted">이 산의 참고 코스는 GPS 안내·자동 완주 판정·오프라인 경로 저장과 연결되지 않습니다.</p></section><section class="panel"><h2>교통·산행 준비</h2><a class="small-link" href="${mapSearch}" target="_blank" rel="noopener">최신 교통편과 주변 시설 지도 검색 ↗</a><details><summary>공개자료의 교통 설명 보기 · 현행 노선 미확인</summary>${paragraphs(m.transportText)}</details><details><summary>원문 난이도 설명 보기 · 코스별 대조 필요</summary>${paragraphs(m.difficultyText)}</details><p>식당·주차장·화장실의 코스별 위치와 영업 정보는 아직 연결되지 않았습니다.</p></section><p class="muted">제공: ${e(nationalSource.title)} · ${e(nationalSource.license)} · <a href="${nationalSource.licenseUrl}" target="_blank" rel="noopener">이용 조건</a></p></section>`;
+}

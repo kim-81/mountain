@@ -1,3 +1,13 @@
+import {nationalFacilitiesPanel} from './national-facilities.js';
+import {recordingMountain,createLocationSession,enforceRecordingMode,completedRecord} from './recording-mode.js';
+import {makeNationalRouteBackup,parseNationalRouteBackup,mergeNationalRouteBackup,NATIONAL_BACKUP_MAX_BYTES} from './national-route-backup.js';
+import {nationalRouteById,routeMountainId,nationalRouteMemoryFor,toggleNationalRouteFavorite,savedNationalRoutesPanel} from './national-route-memory.js';
+import {nationalRoutesFor,toggleNationalRouteComparison} from './national-routes.js';
+import {discoveryMountains as mountains,nationalMountain,nationalMountainPage,discoveryRegions,matchesDiscovery} from './discovery.js';
+import {courseMemoryFor,toggleCourseFavorite,rememberCourse} from './course-memory.js';
+import {resolvePlanChoice,serverSupportsCoursePlan} from './plan-course.js';
+import {APP_VERSION} from './app-release.js';
+import {bukhansanCourses,selectedCourseFor,navigationRouteFor,toggleCompared,courseListPage,courseComparePage,courseInfoPage} from './course-options.js';
 import {reviewImageURL,serverDraftId} from './review-client.js';
 import {prepareReviewPhotos} from './photo-files.js';
 import {facilityPanel,facilityById} from './facilities.js';
@@ -5,28 +15,35 @@ import {courseSupport} from './course-support.js';
 import {noticeState,loadNotices,noticesPanel} from './official-notices.js';
 import {weatherState,loadWeather,weatherPanel} from './weather.js';
 import {levelNames} from './data.js';
-import {catalogMountains as mountains,sourceLabel,preparationItems} from './catalog.js';
+import {catalogMountains as courseMountains,sourceLabel,preparationItems} from './catalog.js';
 import {backend,apiRequest,connectBackend} from './api.js';
 import {serverOrigin} from './server-config.js';
 import {sharedPlanIdFromLink} from './share-links.js';
 import {appendFix,nextDeviation} from './navigation.js';
 import {parseGPX,geoMap} from './route-map.js';
 import {bundledRoute,mapDataSummary,changeMapView,focusMapFacility,startMapDrag,moveMapDrag,endMapDrag,keyMapView,mapInteractionActive} from './offline-map.js';
-import {escapeHTML as e,distanceKm,recommend,encodePlan,decodePlan,formatTime,validFix} from './core.js';
+import {escapeHTML as e,distanceKm,recommend,encodePlan,decodePlan,formatTime,validFix,validSchedule} from './core.js';
 import {state,persist,uid} from './store.js';
 import {parseRecordBackup,mergeRecordBackup,makeRecordBackup,recordGPX} from './record-files.js';
 
 // 1. 공통 상태와 작은 도우미. 산 데이터는 data.js, 계산은 core.js에서 수정합니다.
 const $=s=>document.querySelector(s);
-function routeFor(id){return state.routes[id]||bundledRoute(id);}
+function saveCourseMemory(next){const key=state.user?.id||'guest';const before=state.coursePersonal[key];state.coursePersonal[key]=next;if(!save()){if(before)state.coursePersonal[key]=before;else delete state.coursePersonal[key];return false;}return true;}
+function saveNationalRouteMemory(next){const key=state.user?.id||'guest';const before=state.nationalRoutePersonal[key];state.nationalRoutePersonal[key]=next;if(!save()){if(before)state.nationalRoutePersonal[key]=before;else delete state.nationalRoutePersonal[key];return false;}return true;}
+function chosenCourse(id){return selectedCourseFor(id,state.courseSelections);}
+function routeFor(id){return navigationRouteFor(id,state.courseSelections,state.routes[id]||bundledRoute(id));}
 function routeKind(route){return route?.provenance==='openstreetmap'?'OSM 기본 경로':'사용자 GPX';}
 function mapOptions(m,id){return {mountainId:m.id,center:{lat:m.lat,lng:m.lng},id};}
 const icons={home:'⌂',map:'⌁',plans:'▦',my:'♧'};
 const tabs=[['home','발견하기'],['map','등산 지도'],['plans','함께 가요'],['my','나의 산행']];
 let current='home', selected=mountains[0], filter='all', query='', location=null, active=null, watch=null, timer=null, pending=null;
 let detailId=null, detailTab='course', sharedPlanId=null;
+let discoveryLimit=24,savedRouteLimit=12,recordingMode='guided';
+let discoveryRegion='all',nationalId='',nationalCompared={},nationalRouteSelections={},nationalRouteOptions={};
+let courseFacilityOptions={kind:'all',radius:1};
+let courseType='all',courseSort='default',comparedCourses=[],courseInfoId='';
 let reviewPhotos=[], fixStatus='위치 권한을 허용하면 실제 GPS 기록을 시작합니다.';
-let pendingBackup = null;
+let pendingBackup = null,pendingNationalBackup=null,nationalBackupGeneration=0;
 let pendingRoute = null;
 let recoveryTimer = null;
 let recoverySessionId = null;
@@ -73,26 +90,30 @@ function login(then) {
       <button class="primary wide">${server ? '계속하기' : '예시 계정으로 시작'}</button><p id="form-error" class="form-error" role="alert"></p></form>`);
   }
 // 2. 화면을 그리는 함수. 문자열 안의 HTML이 실제 화면 구성입니다.
-function nav(){for(const id of ['side-nav','bottom-nav'])$('#'+id).innerHTML=tabs.map(([key,label])=>`<a href="#${key}" class="nav-link ${current===key?'active':''}" ${current===key?'aria-current="page"':''}><span aria-hidden="true">${icons[key]}</span>${label}</a>`).join('');}
+function nav(){for(const id of ['side-nav','bottom-nav'])$('#'+id).innerHTML=tabs.map(([key,label])=>`<a href="#${key}" class="nav-link ${(current===key||key==='home'&&['courses','compare','course','national'].includes(current))?'active':''}" ${(current===key||key==='home'&&['courses','compare','course','national'].includes(current))?'aria-current="page"':''}><span aria-hidden="true">${icons[key]}</span>${label}</a>`).join('');}
 function pageTitle(kicker,title,description,action=''){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;}
 function stats(m) {
+    if(m.discoveryOnly){const n=nationalMountain(m.id);return `<div class="route-stats"><span>산 높이 ${m.elevation?e(m.elevation)+'m':'미제공'}</span><span>참고 코스 ${n.referenceCourses.length}개</span></div>`;}
     return `<div class="route-stats"><span>◷ ${formatTime(m.minutes)}</span><span>↔ ${m.km} km</span>${m.ascent == null ? '<span>↗ 상승량 미확인</span>' : `<span>↗ ${m.ascent} m${m.metadataStatus === 'sample' ? ' (예시)' : ''}</span>`}</div>`;
   }
-function card(m,index=0){const favorite=state.favorites.includes(m.id);return `<article class="mountain-card"><div class="card-scene ${m.tint}"><img src="assets/landscape.svg" alt="산 능선 일러스트 · 실제 ${m.name} 사진 아님" loading="lazy"><span class="difficulty level-${m.level}">${levelNames[m.level]}</span><button class="favorite ${favorite?'checked':''}" data-action="favorite" data-id="${m.id}" aria-label="${m.name} 즐겨찾기" aria-pressed="${favorite}">${favorite?'♥':'♡'}</button><span class="scene-caption">${String(index+1).padStart(2,'0')} / SANGIL TTARA</span></div><div class="card-body"><span class="data-badge ${m.sourceUrl?'verified':'sample'}">${m.sourceUrl?'공식 안내 수치 확인':'예시 코스'}</span><span class="district">${m.district}${location?` · 약 ${distanceKm(location,m).toFixed(1)}km 거리`:''}</span><h3><button class="text-button" data-action="detail" data-id="${m.id}">${m.name}<span>↗</span></button></h3><p>${m.title}</p>${stats(m)}<div class="card-bottom"><span>${m.mood}</span><button data-action="detail" data-id="${m.id}" class="small-link">코스 보기 →</button></div></div></article>`;}
-function filtered(){let list=mountains.filter(m=>(m.name+m.district+m.mood).includes(query));if(filter==='easy')list=list.filter(m=>m.level===1);if(filter==='short')list=list.filter(m=>m.minutes<=120);if(filter==='saved')list=list.filter(m=>state.saved.includes(m.id));if(filter==='personal')return recommend(list,state.profile,state.favorites,state.records);if(location)list.sort((a,b)=>distanceKm(location,a)-distanceKm(location,b));return list;}
+function card(m,index=0){const favorite=state.favorites.includes(m.id);return `<article class="mountain-card"><div class="card-scene ${m.tint}"><img src="assets/landscape.svg" alt="산 능선 일러스트 · 실제 ${m.name} 사진 아님" loading="lazy"><span class="difficulty level-${m.level}">${m.discoveryOnly?'산 정보·참고 코스':levelNames[m.level]}</span><button class="favorite ${favorite?'checked':''}" data-action="favorite" data-id="${m.id}" aria-label="${m.name} 즐겨찾기" aria-pressed="${favorite}">${favorite?'♥':'♡'}</button><span class="scene-caption">${String(index+1).padStart(2,'0')} / SANGIL TTARA</span></div><div class="card-body"><span class="data-badge ${m.sourceUrl?'verified':'sample'}">${m.discoveryOnly?'공개자료 · 현행 코스 대조 전':m.sourceUrl?'공식 안내 수치 확인':'예시 코스'}</span><span class="district">${m.district}${location?` · 약 ${distanceKm(location,m).toFixed(1)}km 거리`:''}</span><h3><button class="text-button" data-action="detail" data-id="${m.id}">${m.name}<span>↗</span></button></h3><p>${m.title}</p>${m.id==='bukhansan'?'<span class="course-count">정상·성곽 코스 4개 비교</span>':''}${stats(m)}<div class="card-bottom"><span>${m.mood}</span><button data-action="detail" data-id="${m.id}" class="small-link">코스 보기 →</button></div></div></article>`;}
+function filtered(){let list=mountains.filter(m=>matchesDiscovery(m,query,discoveryRegion));if(filter==='easy')list=list.filter(m=>m.level===1);if(filter==='short')list=list.filter(m=>Number.isFinite(m.minutes)&&m.minutes>0&&m.minutes<=120);if(filter==='saved')list=list.filter(m=>state.saved.includes(m.id));if(filter==='personal')return recommend(list.filter(m=>!m.discoveryOnly),state.profile,state.favorites,state.records);if(location)list.sort((a,b)=>distanceKm(location,a)-distanceKm(location,b));return list;}
 function renderCards() {
     const list = filtered();
-    $('#results-count').textContent = `${list.length}개의 산 · 공식 안내 확인 ${list.filter(m => m.sourceUrl).length}개`;
-    $('#mountain-grid').innerHTML = list.length ? list.map(card).join('') : `<div class="empty"><h3>조건에 맞는 산이 없어요.</h3><p>검색어나 필터를 바꿔 보세요.</p></div>`;
+    $('#results-count').textContent = `${list.length}개의 산 · 기존 코스 안내 ${list.filter(m => !m.discoveryOnly).length}곳 · 전국 공개자료 ${list.filter(m=>m.discoveryOnly).length}곳`;
+    $('#mountain-grid').innerHTML = list.length ? list.slice(0,discoveryLimit).map(card).join('')+(list.length>discoveryLimit?'<button class="outline discovery-more" data-action="discovery-more">산 더 보기 ('+Math.min(discoveryLimit,list.length)+'/'+list.length+')</button>':'') : `<div class="empty"><h3>조건에 맞는 산이 없어요.</h3><p>검색어나 필터를 바꿔 보세요.</p></div>`;
   }
-function home(){return `<section class="hero"><div class="hero-art"></div><div class="hero-content"><span class="eyebrow light">A LITTLE CLOSER TO NATURE</span><h1>이번 주말,<br>어떤 산을 걸을까요?</h1><p>멀리 가지 않아도 괜찮아요.<br>서울의 산에서 나에게 맞는 길을 발견하세요.</p><button class="cream-button" data-action="recommend">나에게 맞는 코스 찾기 <span>↗</span></button><div class="hero-foot"><span>SEOUL, KOREA</span><span>서울 8개 산 · GPX 경로 관리</span></div></div></section><div class="section-heading"><div><span class="eyebrow">EXPLORE YOUR NEXT TRAIL</span><h2>가까운 산부터, 가볍게</h2></div><button class="subtle" data-action="locate">◎ 내 주변 산 찾기</button></div><div class="search-row"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="산 이름이나 지역을 검색하세요" value="${e(query)}" aria-label="산 이름 또는 지역 검색"></label><button class="outline" data-action="recommend">☷ 맞춤 조건</button></div><div class="filter-row">${[['all','전체 코스'],['easy','초보자 추천'],['short','2시간 이내'],['personal','나의 맞춤 추천'],['saved','저장한 코스']].map(([id,label])=>`<button class="chip ${filter===id?'selected':''}" data-action="filter" data-filter="${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}</div><div class="results-meta"><span id="results-count"></span><span>${location?'근사 대표 위치 기준 직선거리순':'서울 전체 · 위치 없이도 이용 가능'}</span></div><div id="mountain-grid" class="mountain-grid"></div><div class="info-banner"><span class="info-symbol">i</span><div><b>편안한 산행은, 꼼꼼한 준비에서</b><p>코스를 미리 저장하고 출발 전 날씨와 탐방 통제를 확인하세요. 공식 안내 확인 여부와 경로 준비 상태를 코스별로 확인하세요.</p></div></div>`;}
+
+function releasePanel(compact=false){let installed='';try{installed=globalThis.AndroidTrail?.appVersion?.()||'';}catch{}const mismatch=installed&&installed!==APP_VERSION;if(compact)return `<div class="release-strip"><span><b>산길따라 ${e(APP_VERSION)}</b> · ${installed?'설치 '+e(installed)+' / ':''}화면 ${e(APP_VERSION)}</span><button class="small-link" data-action="release-notes">업데이트 내역 ↗</button>${mismatch?'<p role="alert">설치·화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요.</p>':''}</div>`;return `<section class="release-panel" aria-label="앱 업데이트 내역"><span class="eyebrow">SANGIL TTARA / UPDATE</span><h2>산길따라 <span data-app-version>${e(APP_VERSION)}</span></h2><p>${installed?'Android 설치 버전 '+e(installed)+' · ':''}화면 버전 ${e(APP_VERSION)}</p>${mismatch?'<p role="alert" class="form-error">설치 버전과 화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요. 기록을 지우거나 앱을 삭제하지 마세요.</p>':''}<p>전국 명산을 지역별로 찾고, 산 소개와 공개자료 참고 코스를 살펴보세요.</p><button class="primary" data-action="open-courses">북한산 4개 코스 비교하기 →</button><details><summary>최근 반영 내용과 남은 작업</summary><ul><li>백운대·북한산성·대남문·보국문 비교와 선택 저장</li><li>전국 106개 산 검색·지역 필터·공개자료 참고 코스 320개 추가</li><li>전국 GPX 원본 시작·끝 주변의 공개 식당·카페·주차장·화장실 자료 추가. 현재 영업·접근성은 미확인</li></ul></details></section>`; }
+function home(){return `${releasePanel(true)}<section class="hero"><div class="hero-art"></div><div class="hero-content"><span class="eyebrow light">A LITTLE CLOSER TO NATURE</span><span class="coverage-pill">전국 ${mountains.length}개 산 · 제공 단계 구분</span><h1>어떤 산을 걸을까요?<br><em>나에게 맞는 길을 따라.</em></h1><p>정상을 향하는 도전부터 가벼운 숲길까지.<br>코스를 살펴보고, 나의 속도로 준비하세요.</p><div class="hero-actions"><button class="cream-button" data-action="scroll-discovery">전국 명산 찾기 <span>↗</span></button><button class="hero-secondary" data-action="open-courses">북한산 4개 코스 비교</button></div><div class="hero-foot"><span>산길따라 · 나의 다음 산행</span><span>산 풍경 일러스트</span></div></div></section><div class="national-featured">${['설악산','지리산','한라산'].map(name=>{const m=nationalMountain(mountains.find(x=>x.name===name)?.id);return m?'<button class="panel" data-action="detail" data-id="'+m.id+'"><span>전국 명산</span><b>'+e(m.name)+'</b><small>참고 코스 '+m.referenceCourses.length+'개 →</small></button>':'';}).join('')}</div><div class="journey-actions"><a href="#map"><span>01</span><b>산행 준비</b><small>지도·GPS 기록 확인 →</small></a><a href="#plans"><span>02</span><b>함께 가요</b><small>일정 만들고 공유하기 →</small></a><a href="#my"><span>03</span><b>나의 산행</b><small>기록·즐겨찾기 모아보기 →</small></a></div><div class="section-heading" id="discovery-controls"><div><span class="eyebrow">EXPLORE YOUR NEXT TRAIL</span><h2>전국의 산, 지역별로 찾아요</h2></div><button class="subtle" data-action="locate">◎ 내 주변 산 찾기</button></div><div class="discovery-scope"><label>지역<select id="discovery-region"><option value="all">전국 전체</option>${discoveryRegions.map(region=>`<option value="${region}" ${discoveryRegion===region?'selected':''}>${region}</option>`).join('')}</select></label><p>등록 ${mountains.length}개 · 산 정보·참고 코스와 GPS 준비 상태는 서로 다릅니다.</p></div><div class="search-row"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="산 이름이나 지역을 검색하세요" value="${e(query)}" aria-label="산 이름 또는 지역 검색"></label><button class="outline" data-action="recommend">☷ 맞춤 조건</button></div><div class="filter-row">${[['all','전체 코스'],['easy','초보자 추천'],['short','2시간 이내'],['personal','나의 맞춤 추천'],['saved','저장한 코스']].map(([id,label])=>`<button class="chip ${filter===id?'selected':''}" data-action="filter" data-filter="${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}</div><div class="results-meta"><span id="results-count"></span><span>${location?'근사 대표 위치 기준 직선거리순':'전국 목록 · 위치 없이도 이용 가능'}</span></div><div id="mountain-grid" class="mountain-grid"></div><div class="info-banner"><span class="info-symbol">i</span><div><b>편안한 산행은, 꼼꼼한 준비에서</b><p>코스를 미리 저장하고 출발 전 날씨와 탐방 통제를 확인하세요. 공식 안내 확인 여부와 경로 준비 상태를 코스별로 확인하세요.</p></div></div>`;}
 function detail(m) {
+    if(m.discoveryOnly){closeDialog();globalThis.location.hash='mountain/'+m.id;return;}
     if(detailId!==m.id)facilityOptions={kind:'all',origin:'start',radius:1};
     detailId = m.id;
     const support=courseSupport[m.id];
     const reviews = state.reviews.filter(r => r.mountainId === m.id);
     const reviewPage=reviewPages.get(m.id);
-    const route = routeFor(m.id);
+    const route = state.routes[m.id] || bundledRoute(m.id);
     const checklist = state.checklists[m.id] || [];
     const content = {
       course: ()=>`<span class="notice ${m.sourceUrl ? 'source-checked' : ''}">${sourceLabel(m)}</span>${stats(m)}
@@ -110,7 +131,7 @@ function detail(m) {
       reviews: ()=>`<div class="section-heading compact"><h3>이 코스의 이야기 ${reviewPage?.total==null?reviews.length:reviewPage.total+reviews.filter(r=>r.storage!=='server').length}</h3><button class="small-link" data-action="review" data-id="${m.id}">후기 쓰기 +</button></div>
         ${reviews.length ? reviews.map(r => `<article class="review"><b>${e(r.author)}</b><span>★ ${r.rating} · ${e(r.date)} · ${r.storage === 'server' ? '서버 저장' : '이 기기'}</span><p>${e(r.text)}</p><div class="review-photos">${(r.photos||[]).map(photo=>reviewImageURL(photo)).filter(Boolean).map(photo=>`<img src="${e(photo)}" alt="산행 후기 사진 · 온라인에서 확인" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div>${state.user?.id === r.userId ? `<button class="small-link" data-action="edit-review" data-id="${r.id}">수정</button> <button class="small-link" data-action="delete-review" data-id="${r.id}">삭제</button>` : ''}</article>`).join('') : '<p class="muted">첫 번째 산행 이야기를 남겨 주세요.</p>'}${reviewPage?.error?'<p class="form-error">'+e(reviewPage.error)+'</p>':''}<div class="button-row">${backend.available?'<button class="outline" data-action="reviews-refresh" data-id="'+m.id+'" '+(reviewPage?.status==='loading'?'disabled':'')+'>후기 새로고침</button>':''}${reviewPage?.nextCursor?'<button class="primary" data-action="reviews-more" data-id="'+m.id+'" '+(reviewPage.status==='loading'?'disabled':'')+'>이전 후기 더 보기</button>':''}</div>${reviewPage?.status==='loading'?'<p role="status">후기를 불러오고 있어요.</p>':''}`
     };
-    showDialog(`<span class="eyebrow">SANGIL TTARA / ${e(m.district)}</span><h2>${e(m.name)}</h2><p>${e(m.title)}</p>
+    showDialog(`<span class="eyebrow">SANGIL TTARA / ${e(m.district)}</span><h2>${e(m.name)}</h2><p>${e(m.title)}</p>${nationalMountain(m.id)?'<a class="small-link" href="#mountain/'+m.id+'">전국 공개자료의 산 소개·참고 코스 보기 →</a>':''}
       <div class="detail-tabs" role="tablist" aria-label="코스 상세">${[['course', '코스 정보'], ['prepare', '산행 준비'], ['facilities','주변 시설'], ['reviews', '후기·사진']].map(([key, label]) => `<button role="tab" aria-selected="${detailTab === key}" class="${detailTab === key ? 'selected' : ''}" data-action="detail-tab" data-tab="${key}">${label}</button>`).join('')}</div><section role="tabpanel">${content[detailTab]()}</section>`);
     if(detailTab==='reviews'&&backend.available&&navigator.onLine&&!reviewPages.has(m.id))refreshMountainReviews(m.id);
     if(detailTab==='prepare'&&noticeState(m.id).status==='idle'&&navigator.onLine) refreshNotices(m);
@@ -121,10 +142,11 @@ function refreshNotices(m) {
   if(isDetailVisible(m.id,'prepare'))detail(m);
   work.finally(()=>{if(isDetailVisible(m.id,'prepare'))detail(m);});
 }
+function nationalPreparation(m){return '<section class="panel national-preparation"><button class="primary wide" data-action="record-only" data-id="'+m.id+'">전국 GPS 위치 기록 준비 →</button><p>선택한 GPX 안내와 별개로, 내가 이동한 경로만 기록합니다.</p><details id="national-preparation-details"><summary>날씨·출발 전 준비 확인</summary><div id="national-weather-panel">'+weatherPanel(m)+'</div><h3>출발 전에 확인하세요</h3><ul><li>현재 탐방 통제와 예약 여부를 공식 운영기관에서 확인</li><li>하산 시간과 일몰 시각을 확인하고 돌아올 시점 정하기</li><li>물·보온 의류·등산화·충전 상태와 비상 연락 방법 준비</li></ul><p>날씨 조회 성공이 코스 개방이나 안전을 뜻하지 않습니다.</p></details></section>';}
 function refreshWeather(m) {
-  const work=loadWeather(m);
-  if(isDetailVisible(m.id,'prepare'))detail(m);
-  work.finally(()=>{if(isDetailVisible(m.id,'prepare'))detail(m);});
+  if(!m)return;
+  const update=()=>{if(current==='national'&&nationalId===m.id){const panel=document.querySelector('#national-weather-panel');if(panel)panel.innerHTML=weatherPanel(m);}else if(isDetailVisible(m.id,'prepare'))detail(m);};
+  const work=loadWeather(m);update();work.finally(update);return work;
 }
 function reviewPhotoPreview() {
   return reviewPhotos.map((photo,index)=>{const url=reviewImageURL(photo);return url?`<div class="photo-preview-item"><img src="${e(url)}" alt="첨부 사진 ${index+1}" referrerpolicy="no-referrer"><button type="button" class="small-link" data-action="remove-photo" data-index="${index}">사진 ${index+1} 삭제</button></div>`:'';}).join('');
@@ -147,46 +169,63 @@ async function refreshMountainReviews(id,more=false) {
   } catch(error) {if(reviewPages.get(id)===page)Object.assign(page,{status:'error',error:error.message});}
   finally {if(reviewPages.get(id)===page&&isDetailVisible(id,'reviews'))detail(mountains.find(m=>m.id===id));}
 }
+function locationRecordingPage(){
+ const recovery=state.activeSession&&!active;
+ return pageTitle('GPS TRACKING','전국 위치 기록','내가 이동한 위치·거리·시간을 기기에 저장합니다. 경로 안내 기능은 제공하지 않습니다.')+'<section class="panel course-basis"><b>안내 경로 없는 위치 기록 모드</b><p>산 이름은 기록 분류용이며 현 위치나 등정 인증을 뜻하지 않습니다. 경로 안내·이탈 알림·자동 완주 판정은 사용하지 않습니다. 서울 밖에서는 저장된 배경지도가 없는 구역이 있습니다.</p></section>'+(recovery?'<div class="recovery-banner"><b>종료되지 않은 위치 기록이 있어요.</b><button class="primary" data-action="resume-session">위치 기록 이어가기</button><button class="outline" data-action="recover-finish">종료해 저장하기</button></div>':'')+'<div class="map-layout"><section class="panel map-panel"><label>기록할 산<select id="recording-mountain" '+(active||state.activeSession?'disabled':'')+'>'+mountains.map(m=>'<option value="'+m.id+'" '+(m.id===selected.id?'selected':'')+'>'+e(m.name)+' · '+e(m.regions.join('/'))+'</option>').join('')+'</select></label><div id="live-map">'+geoMap(null,active?.points||[],location,{...mapOptions(selected,'live'),recordOnly:true})+'</div><p class="muted">녹색 선은 수신한 이동 기록입니다. GPS 수신 공백은 직선으로 연결하지 않습니다. 배경 지도와 현장 표지판을 별도로 확인하세요.</p></section><aside class="panel recording"><span class="eyebrow">LOCATION RECORD ONLY</span><h2>'+e(selected.name)+'</h2><div class="live-stats"><div><b id="live-time">00:00:00</b><span>기록 시간</span></div><div><b id="live-distance">0.00</b><span>이동 거리 km</span></div></div><p id="gps-status" class="gps-status">'+e(fixStatus)+'</p><p id="gps-coordinate" class="muted"></p><p id="deviation-status" class="deviation-status">이탈 감지: 위치 기록 모드에서는 사용 안 함</p><button class="primary wide" data-action="'+(active?'finish':'start-record-only')+'" '+(recovery?'disabled':'')+'>'+(active?'■ 위치 기록 종료':'▶ 전국 위치 기록 시작')+'</button><button class="outline wide" data-action="locate">현재 위치 확인</button><button class="subtle wide" data-action="guided-map" '+(active||state.activeSession?'disabled':'')+'>기존 코스 지도 보기</button><small>GPS 권한이 필요합니다. 배터리 최적화·화면 잠금 중 기록은 실기기 확인이 필요합니다. 기록은 이 기기에 보관하며 서버로 자동 업로드하지 않습니다.</small></aside></div>';
+}
+function startLocationRecording(){
+ login(()=>{if(active||state.activeSession){toast('이전 산행 기록을 먼저 저장해 주세요.');return;}const session=createLocationSession(selected.id,state.user?.id,uid());active=session;state.activeSession=session;if(!save()){active=null;state.activeSession=null;return;}recordingMode='record-only';beginGPS(false);});
+}
 function mapPage() {
-    const m = selected, route = routeFor(m.id);
-    return `${pageTitle('ON THE TRAIL', '한 걸음씩, 나의 속도로', '경로와 준비 사항을 확인한 뒤 산행을 시작하세요.')}
+ if(state.activeSession?.mode==='record-only'&&!active){recordingMode='record-only';selected=recordingMountain(state.activeSession.mountainId)||selected;}
+ if(recordingMode==='record-only')return locationRecordingPage();
+    const option=chosenCourse(selected.id);
+    const m = option ? {...selected,course:option.name,courseId:option.id,km:option.km,minutes:option.minutes,start:option.start,end:option.end} : selected, route = routeFor(m.id);
+    return `${pageTitle('ON THE TRAIL', '한 걸음씩, 나의 속도로', '경로와 준비 사항을 확인한 뒤 산행을 시작하세요.')}<button class="outline" data-action="record-only" data-id="${m.id}">전국 위치 기록 모드로 전환</button>
+      ${option ? `<section class="panel course-connection-note"><span class="course-status">GPS 경로 준비 중</span><h2>${e(option.name)} · 선택한 코스</h2><p>${e(option.pending)} 이 코스의 경로와 GPS 안내는 아직 제공하지 않습니다. 아래 지도는 산 주변 배경만 표시합니다. 이 코스의 경로 저장은 준비 중이며 일정은 별도로 만들 수 있습니다.</p><div class="button-row"><a class="outline" href="#course/${option.id}">코스 정보 보기</a><a class="outline" href="#courses">다른 코스 비교</a><button class="subtle" data-action="reset-course" data-id="bukhansan">기존 둘레길로 전환</button></div></section>` : ''}
       ${state.activeSession && !active ? '<div class="recovery-banner"><b>종료되지 않은 산행 기록이 있어요.</b><button class="primary" data-action="resume-session">기록 이어가기</button><button class="outline" data-action="recover-finish">종료해 저장하기</button></div>' : ''}
-      <div class="map-layout"><section class="panel map-panel"><div class="map-toolbar"><label>선택한 코스<select id="map-course">${mountains.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${x.name} · ${x.course}</option>`).join('')}</select></label><span class="tag">${route ? routeKind(route) : '기본 경로 없음'}</span></div>
-      <div id="live-map">${geoMap(route,active?.points||[],location,mapOptions(m,'live'))}</div><div class="map-note"><b>${route ? '배경지도 위에서 선택 경로와 현재 위치를 확인하세요.' : '이 산은 배경지도만 제공됩니다. GPX를 가져와 경로를 추가하세요.'}</b><p>도로·산길·숲 배경지도는 앱에 포함됩니다. 등고선과 실시간 통제 정보는 포함되지 않으며, 기본 경로는 현장 미검증 자료입니다.</p></div><div class="button-row map-tools"><button class="outline" data-action="import-route" data-id="${m.id}">GPX 가져오기</button>${state.routes[m.id]&&bundledRoute(m.id)?`<button class="subtle" data-action="use-bundled-route" data-id="${m.id}">OSM 기본 경로 사용</button>`:''}<button class="subtle" data-action="detail" data-id="${m.id}">코스·산행 준비 확인 ↗</button></div></section>
-      <aside class="panel recording"><span class="eyebrow">TODAY’S WALK</span><h2>${m.name}</h2><p>${e(m.course)}</p>${stats(m)}<div class="live-stats"><div><b id="live-time">00:00:00</b><span>기록 시간</span></div><div><b id="live-distance">0.00</b><span>이동 거리 km</span></div></div><p id="gps-status" class="gps-status">${e(fixStatus)}</p><p id="gps-coordinate" class="muted"></p><p id="deviation-status" class="deviation-status"></p>
+      <div class="map-layout"><section class="panel map-panel"><div class="map-toolbar"><label>선택한 코스<select id="map-course">${courseMountains.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${x.name} · ${chosenCourse(x.id)?.name || x.course}</option>`).join('')}</select></label><span class="tag">${route ? routeKind(route) : '기본 경로 없음'}</span></div>
+      <div id="live-map">${geoMap(route,active?.points||[],location,mapOptions(m,'live'))}</div><div class="map-note"><b>${option ? '선택한 코스의 경로는 준비 중입니다. 주변 배경지도만 표시합니다.' : route ? '배경지도 위에서 선택 경로와 현재 위치를 확인하세요.' : '이 산은 배경지도만 제공됩니다. GPX를 가져와 경로를 추가하세요.'}</b><p>도로·산길·숲 배경지도는 앱에 포함됩니다. 등고선과 실시간 통제 정보는 포함되지 않으며, 기본 경로는 현장 미검증 자료입니다.</p></div><div class="button-row map-tools" ${option?'hidden':''}><button class="outline" data-action="import-route" data-id="${m.id}">GPX 가져오기</button>${state.routes[m.id]&&bundledRoute(m.id)?`<button class="subtle" data-action="use-bundled-route" data-id="${m.id}">OSM 기본 경로 사용</button>`:''}<button class="subtle" data-action="detail" data-id="${m.id}">코스·산행 준비 확인 ↗</button></div></section>
+      <aside class="panel recording"><span class="eyebrow">TODAY’S WALK</span><h2>${m.name}</h2><p>${e(m.course)}</p>${option?'<p class="course-basis">편도 기준 · 접근·휴식·하산 시간 별도</p>':''}${stats(m)}<div class="live-stats"><div><b id="live-time">00:00:00</b><span>기록 시간</span></div><div><b id="live-distance">0.00</b><span>이동 거리 km</span></div></div><p id="gps-status" class="gps-status">${e(option?'경로 확인이 끝나면 GPS 안내를 이용할 수 있어요.':fixStatus)}</p><p id="gps-coordinate" class="muted"></p><p id="deviation-status" class="deviation-status"></p>
       <label class="checkbox"><input id="deviation-enabled" type="checkbox" ${active?.alertsEnabled ? 'checked' : ''} ${!route || active ? 'disabled' : ''}>선택 경로 기준 이탈 감지</label><small>70m 이상 벗어난 정확한 위치 신호가 연속 3회 수신되면 알립니다. 현장 검증 전 기능입니다.</small>
-      <button class="primary wide" data-action="${active ? 'finish' : 'start'}">${active ? '■ 산행 종료' : '▶ GPS 산행 시작'}</button><button class="outline wide" data-action="save-course" data-id="${m.id}">${state.saved.includes(m.id) ? '✓ 코스 저장됨' : '↓ 코스 오프라인 저장'}</button><button class="subtle wide" data-action="plan" data-id="${m.id}">이 코스로 일정 만들기 +</button><small>브라우저 백그라운드 알림은 제한될 수 있습니다. 네이티브의 화면 꺼짐 기록·알림은 실기기 검증이 필요합니다.</small></aside></div>`;
+      <button class="primary wide" data-action="${active ? 'finish' : 'start'}" ${option&&!active?'disabled':''}>${active ? '■ 산행 종료' : option ? 'GPS 안내 준비 중' : '▶ GPS 산행 시작'}</button><button class="outline wide" data-action="save-course" data-id="${m.id}" ${option?'disabled':''}>${option ? '코스 경로 저장 준비 중' : state.saved.includes(m.id) ? '✓ 코스 저장됨' : '↓ 코스 오프라인 저장'}</button><button class="subtle wide" data-action="plan" data-id="${m.id}">이 코스로 일정 만들기 +</button><small>브라우저 백그라운드 알림은 제한될 수 있습니다. 네이티브의 화면 꺼짐 기록·알림은 실기기 검증이 필요합니다.</small></aside></div>`;
   }
 function planCard(p) {
     const m = mountains.find(x => x.id === p.mountainId);
     const server = p.storage === 'server';
-    return `<article class="panel plan-card"><span class="tag">${e(p.date)} · ${e(p.time)}</span><h3>${e(p.title)}</h3><p>${m?.name || ''} · ${e(p.place)}</p><small>${server ? '서버에서 응답 동기화' : '기기에만 저장된 일정'}</small>
+    return `<article class="panel plan-card"><span class="tag">${e(p.date)} · ${e(p.time)}</span><h3>${e(p.title)}</h3><p>${m?.name || ''} · ${e(p.place)}</p>${p.courseSnapshot?'<p class="plan-course-summary"><b>'+e(p.courseSnapshot.name)+'</b><br>'+e(p.courseSnapshot.start)+' → '+e(p.courseSnapshot.end)+'<br>편도 '+e(p.courseSnapshot.km)+'km · '+e(formatTime(p.courseSnapshot.minutes))+'</p>':''}<small>${server ? '서버에서 응답 동기화' : '기기에만 저장된 일정'}</small>
       <div class="participants">${p.responses?.length ? p.responses.map(r => `<span>${e(r.name)} · ${r.status === 'yes' ? '참가' : '불참'}</span>`).join('') : '아직 참가 응답이 없어요.'}</div><div class="button-row"><button class="primary" data-action="respond" data-id="${e(p.id)}" data-status="yes">참가</button><button class="outline" data-action="respond" data-id="${e(p.id)}" data-status="no">불참</button><button class="subtle" data-action="share" data-id="${e(p.id)}">링크 공유 ↗</button>${!server || p.ownerId === state.user?.id ? `<button class="subtle" data-action="delete-plan" data-id="${e(p.id)}">삭제</button>` : ''}</div></article>`;
   }
 function plansPage() {
-    return `${pageTitle('BETTER TOGETHER', '함께 걸으면, 더 좋은 길', '코스를 고른 뒤 날짜와 장소를 정해 공유하세요.', `<button class="primary" data-action="plan" data-id="${selected.id}">+ 새 일정</button>`)}<div class="info-banner"><span>↗</span><div><b>${backend.available ? '같은 서버에 접속한 사용자끼리 응답을 공유합니다.' : '현재 기기에 저장하는 모드입니다.'}</b><p>${backend.available ? '서버 일정은 10초마다 새로 확인합니다. 연결 오류가 나면 새로고침으로 저장 결과를 확인해 주세요.' : '기기별 참가 응답은 합쳐지지 않습니다. 로컬 미리보기 서버를 실행하면 서버 계정을 사용할 수 있습니다.'}</p></div><button class="small-link" data-action="refresh-server">새로고침</button></div><div class="plan-list">${state.plans.length ? state.plans.map(planCard).join('') : '<div class="empty panel"><h2>함께할 다음 산행을 계획해요.</h2><p>마음에 드는 코스를 고르고 일정을 만들어 보세요.</p><a class="primary" href="#home">코스 둘러보기 →</a></div>'}</div>`;
+    return `${pageTitle('BETTER TOGETHER', '함께 걸으면, 더 좋은 길', '코스를 고른 뒤 날짜와 장소를 정해 공유하세요.', `<div class="button-row"><button class="outline" data-action="import-plan">공유 일정 가져오기</button><button class="primary" data-action="plan" data-id="${selected.id}">+ 새 일정</button></div>`)}<div class="info-banner"><span>↗</span><div><b>${backend.available ? '같은 서버에 접속한 사용자끼리 응답을 공유합니다.' : '현재 기기에 저장하는 모드입니다.'}</b><p>${backend.available ? '서버 일정은 10초마다 확인합니다. 기기 저장 일정과 코드로 가져온 일정은 참가 응답이 다른 기기와 합쳐지지 않습니다.' : '기기별 참가 응답은 합쳐지지 않습니다. 로컬 미리보기 서버를 실행하면 서버 계정을 사용할 수 있습니다.'}</p></div><button class="small-link" data-action="refresh-server">새로고침</button></div><div class="plan-list">${state.plans.length ? state.plans.map(planCard).join('') : '<div class="empty panel"><h2>함께할 다음 산행을 계획해요.</h2><p>마음에 드는 코스를 고르고 일정을 만들어 보세요.</p><a class="primary" href="#home">코스 둘러보기 →</a></div>'}</div>`;
   }
 function legacyJournalPanel() {
   const legacy = state.journals?.['example-user'];
   if (state.user?.id === 'example-user' || (!legacy?.records?.length && !legacy?.favorites?.length)) return '';
   return '<section class="panel"><h3>이전 버전의 기기 기록이 있어요</h3><p>서버 계정 연결 전 체험 모드에서 보관한 기록·즐겨찾기를 확인하고 현재 영역에 복사할 수 있습니다. 원본은 유지됩니다.</p><button class="outline" data-action="legacy-records">이전 기기 기록 확인</button></section>';
 }
-function myPage(){const records=state.records;return `${pageTitle('YOUR TRAIL JOURNAL','걸어온 길이, 나의 이야기','좋아하는 산과 소중한 걸음을 한곳에 모아요.',`<button class="outline" data-action="account">${state.user?'계정 관리':'로그인 / 체험'}</button>`)}<div class="summary-grid"><div class="panel"><span>나의 산행</span><b>${records.length}<small>회</small></b></div><div class="panel"><span>완주한 코스</span><b>${records.filter(r=>r.complete).length}<small>회</small></b></div><div class="panel"><span>총 이동 거리</span><b>${records.reduce((n,r)=>n+r.km,0).toFixed(1)}<small>km</small></b></div><div class="panel"><span>오프라인 저장</span><b>${state.saved.length}<small>개</small></b></div></div><div class="section-heading"><h2>나의 산행 기록</h2><div class="record-tools"><button class="small-link" data-action="import-records">기록 가져오기 ↑</button><button class="small-link" data-action="export">기록 내보내기 ↓</button></div></div>${legacyJournalPanel()}${records.length?records.map(r=>`<article class="panel record"><div><span class="eyebrow">${e(r.date)} · ${r.complete?'완주 확인':'산행 기록'}</span><h3>${mountains.find(m=>m.id===r.mountainId)?.name||'산행'}</h3><p>${r.km.toFixed(2)} km · ${formatTime(r.minutes)} · GPS ${r.points.length}개 지점</p><details><summary>기록 경로 좌표 보기</summary><p>${r.points.length?r.points.map(p=>`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`).join(' → '):'수신된 위치가 없습니다.'}</p></details></div><div><button class="small-link" data-action="export-gpx" data-id="${e(r.id)}">GPX 저장</button> <button class="small-link" data-action="review" data-id="${r.mountainId}">후기 작성</button> <button class="small-link" data-action="delete-record" data-id="${r.id}">삭제</button></div></article>`).join(''):'<div class="empty panel"><h3>아직 기록된 걸음이 없어요.</h3><p>등산 지도에서 GPS 산행을 시작해 보세요.</p><a class="small-link" href="#map">산행 준비하기 →</a></div>'}<div class="section-heading"><h2>즐겨찾는 산</h2><span class="muted">${state.favorites.length}개</span></div><div class="mountain-grid">${mountains.filter(m=>state.favorites.includes(m.id)).map(card).join('')||'<p class="muted">마음에 드는 산의 하트를 눌러 보세요.</p>'}</div><div class="section-heading"><h2>저장한 코스·GPX</h2></div><div class="saved-list">${state.saved.map(id=>{const m=mountains.find(x=>x.id===id);return m?`<div class="panel saved-row"><span>${m.name} · ${routeFor(id)?'배경지도·경로 저장':'배경지도·코스 정보 저장'}</span><button class="small-link" data-action="remove-save" data-id="${id}">저장 해제</button></div>`:'';}).join('')||'<p class="muted">코스 상세에서 오프라인 저장을 선택하세요.</p>'}</div>`;}
-function render(){nav();$('#main').innerHTML=({home,map:mapPage,plans:plansPage,my:myPage}[current]||home)();if(current==='home')renderCards();if(current==='map')updateRecording();}
+function personalCoursePanel(){const memory=courseMemoryFor(state);const row=(course,viewedAt)=>`<article class="personal-course-row"><div><a href="#course/${course.id}"><b>${e(course.name)}</b></a><p>편도 ${course.km}km · ${formatTime(course.minutes)}</p>${viewedAt?'<small>'+e(new Date(viewedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))+' 살펴봄</small>':''}</div><div class="button-row"><a class="outline" href="#course/${course.id}">코스 보기</a><button class="primary" data-action="choose-course" data-id="${course.id}">산행 준비</button></div></article>`;return `<section class="personal-courses panel"><div class="section-heading"><h2>즐겨찾는 코스</h2><a class="small-link" href="#courses">코스 둘러보기 →</a></div><p class="muted">현재 ${state.user?'로그인 계정':'비회원'}의 이 기기에 보관합니다. 산 즐겨찾기·오프라인 경로 저장과는 별도입니다.</p>${memory.favorites.map(id=>bukhansanCourses.find(c=>c.id===id)).filter(Boolean).map(c=>row(c)).join('')||'<p class="muted">코스의 하트를 눌러 즐겨찾기에 담아보세요.</p>'}<div class="section-heading"><h2>최근 본 코스</h2>${memory.recent.length?'<button class="small-link" data-action="clear-course-recent">목록 비우기</button>':''}</div><p class="muted">상세 정보를 살펴본 목록입니다. 실제 산행·완주 이력은 아래 기록에서 확인하세요.</p>${memory.recent.map(item=>{const c=bukhansanCourses.find(c=>c.id===item.id);return c?row(c,item.viewedAt):'';}).join('')||'<p class="muted">살펴본 코스가 아직 없어요.</p>'}</section>`;}
+function myPage(){const records=state.records;return `${releasePanel(true)}${pageTitle('YOUR TRAIL JOURNAL','걸어온 길이, 나의 이야기','좋아하는 산과 소중한 걸음을 한곳에 모아요.',`<button class="outline" data-action="account">${state.user?'계정 관리':'로그인 / 체험'}</button>`)}<div class="summary-grid"><div class="panel"><span>나의 산행</span><b>${records.length}<small>회</small></b></div><div class="panel"><span>완주한 코스</span><b>${records.filter(r=>r.complete).length}<small>회</small></b></div><div class="panel"><span>총 이동 거리</span><b>${records.reduce((n,r)=>n+r.km,0).toFixed(1)}<small>km</small></b></div><div class="panel"><span>오프라인 저장</span><b>${state.saved.length}<small>개</small></b></div></div>${personalCoursePanel()}${savedNationalRoutesPanel({...nationalRouteMemoryFor(state),accountLabel:state.user?'member':'guest'},savedRouteLimit)}<div class="section-heading"><h2>나의 산행 기록</h2><div class="record-tools"><button class="small-link" data-action="import-records">기록 가져오기 ↑</button><button class="small-link" data-action="export">기록 내보내기 ↓</button></div></div>${legacyJournalPanel()}${records.length?records.map(r=>`<article class="panel record"><div><span class="eyebrow">${e(r.date)} · ${r.mode==='record-only'?'전국 위치 기록':r.complete?'완주 확인':'산행 기록'}</span><h3>${mountains.find(m=>m.id===r.mountainId)?.name||'산행'}</h3><p>${r.km.toFixed(2)} km · ${formatTime(r.minutes)} · GPS ${r.points.length}개 지점</p><details><summary>기록 경로 좌표 보기</summary><p>${r.points.length?r.points.map(p=>`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`).join(' → '):'수신된 위치가 없습니다.'}</p></details></div><div><button class="small-link" data-action="export-gpx" data-id="${e(r.id)}">GPX 저장</button> <button class="small-link" data-action="review" data-id="${r.mountainId}">후기 작성</button> <button class="small-link" data-action="delete-record" data-id="${r.id}">삭제</button></div></article>`).join(''):'<div class="empty panel"><h3>아직 기록된 걸음이 없어요.</h3><p>등산 지도에서 GPS 산행을 시작해 보세요.</p><a class="small-link" href="#map">산행 준비하기 →</a></div>'}<div class="section-heading"><h2>즐겨찾는 산</h2><span class="muted">${state.favorites.length}개</span></div><div class="mountain-grid">${mountains.filter(m=>state.favorites.includes(m.id)).map(card).join('')||'<p class="muted">마음에 드는 산의 하트를 눌러 보세요.</p>'}</div><div class="section-heading"><h2>저장한 코스·GPX</h2></div><div class="saved-list">${state.saved.map(id=>{const m=mountains.find(x=>x.id===id);return m?`<div class="panel saved-row"><span>${m.name} · ${routeFor(id)?'배경지도·경로 저장':'배경지도·코스 정보 저장'}</span><button class="small-link" data-action="remove-save" data-id="${id}">저장 해제</button></div>`:'';}).join('')||'<p class="muted">코스 상세에서 오프라인 저장을 선택하세요.</p>'}</div>`;}
+function render(){nav();if(current==='national'){$('#main').innerHTML=nationalMountainPage(nationalId,nationalCompared[nationalId]||[],nationalRouteSelections[nationalId]||'',{...(nationalRouteOptions[nationalId]||{}),favorites:nationalRouteMemoryFor(state).favorites,facilityHTML:nationalFacilitiesPanel(nationalMountain(nationalId)?.name,nationalRouteSelections[nationalId],nationalRouteOptions[nationalId]?.facility||{})},nationalMountain(nationalId)?nationalPreparation(nationalMountain(nationalId)):'');return;}if(current==='courses'){$('#main').innerHTML=courseListPage({type:courseType,sort:courseSort,compared:comparedCourses,selectedId:state.courseSelections?.bukhansan,favorites:courseMemoryFor(state).favorites,recent:courseMemoryFor(state).recent});return;}if(current==='compare'){$('#main').innerHTML=courseComparePage(comparedCourses);return;}if(current==='course'){$('#main').innerHTML=courseInfoPage(courseInfoId,state.courseSelections?.bukhansan,courseFacilityOptions,courseMemoryFor(state).favorites);return;}$('#main').innerHTML=({home,map:mapPage,plans:plansPage,my:myPage}[current]||home)();if(current==='home')renderCards();if(current==='map')updateRecording();}
 function route() {
     const hash = window.location.hash.slice(1);
-    if (hash.startsWith('shared/')) {
+    if(hash.startsWith('mountain/')){nationalId=hash.slice(9);current='national';closeDialog();}
+    else if(hash==='courses'||hash==='compare'){current=hash;}
+    else if(hash.startsWith('course/')){if(current!=='course'||courseInfoId!==hash.slice(7)){courseFacilityOptions={kind:'all',radius:1};saveCourseMemory(rememberCourse(courseMemoryFor(state),hash.slice(7)));}courseInfoId=hash.slice(7);current='course';}
+    else if (hash.startsWith('shared/')) {
       current = 'plans';
       sharedPlanId = hash.slice(7);
       if (/^[a-f0-9]{32}$/.test(sharedPlanId) && backend.available) refreshServer().catch(error => toast(error.message));
     } else if (hash.startsWith('plan/')) {
-      try { const p = decodePlan(hash.slice(5), mountains); if (!state.plans.some(x => x.id === p.id)) { state.plans.push(p); save(); } current = 'plans'; }
+      try { const p = decodePlan(hash.slice(5), courseMountains); if (!state.plans.some(x => x.id === p.id)) { state.plans.push(p); save(); } current = 'plans'; }
       catch (error) { toast(error.message); current = 'plans'; }
     } else current = tabs.some(t => t[0] === hash) ? hash : 'home';
     render(); window.scrollTo(0, 0);
   }
 function recommendDialog(){const p=state.profile;showDialog(`<span class="eyebrow">FIND YOUR PACE</span><h2>어떤 산행을 원하세요?</h2><p>현재의 체력에 맞춰 무리 없는 길부터 찾아보세요.</p><form id="recommend-form"><div class="form-grid"><label>등산 경험<select name="experience">${[[1,'처음이거나 익숙하지 않아요'],[2,'가끔 등산해요'],[3,'자주 등산해요']].map(([v,t])=>`<option value="${v}" ${p.experience==v?'selected':''}>${t}</option>`).join('')}</select></label><label>체력 수준<select name="fitness">${[[1,'가벼운 걷기가 편해요'],[2,'꾸준히 운동해요'],[3,'긴 산행도 자신 있어요']].map(([v,t])=>`<option value="${v}" ${p.fitness==v?'selected':''}>${t}</option>`).join('')}</select></label><label>원하는 산행 시간<select name="minutes">${[90,120,180,240,300].map(v=>`<option value="${v}" ${p.minutes==v?'selected':''}>${formatTime(v)} 이내</option>`).join('')}</select></label><label>이동 수단<select name="transport"><option value="transit" ${p.transport==='transit'?'selected':''}>대중교통</option><option value="car" ${p.transport==='car'?'selected':''}>자가용</option></select></label></div><p class="muted">즐겨찾기와 완주 이력도 추천 순서에 반영합니다. 공식 안내 수치를 비교한 추천이며, 현장 상태와 실시간 통제를 보장하지 않습니다.</p><button class="primary wide">맞춤 코스 보기 →</button></form>`);}
-function planDialog(id){login(()=>{const m=mountains.find(x=>x.id===id)||selected;showDialog(`<span class="eyebrow">LET’S WALK TOGETHER</span><h2>다음 산행을 약속해요.</h2><form id="plan-form" data-draft-id="${backend.available?serverDraftId():''}"><label>선택한 코스<select name="mountainId">${mountains.map(x=>`<option value="${x.id}" ${x.id===m.id?'selected':''}>${x.name} · ${x.course}</option>`).join('')}</select></label><label>일정 이름<input name="title" maxlength="80" value="${m.name} 함께 걸어요" required></label><div class="form-grid"><label>날짜<input type="date" name="date" required></label><label>시간<input type="time" name="time" value="09:00" required></label></div><label>만나는 장소<input name="place" maxlength="120" placeholder="예: 역 1번 출구 앞 (개인 주소 입력 금지)" required></label><button class="primary wide">일정 만들기</button></form>`);});}
+function planChoiceContext(choice){const info=choice.courseSnapshot;const server=serverSupportsCoursePlan(backend,choice.courseId);return `<div class="course-basis" data-plan-storage="${server?'server':'device'}">${info?'<b>'+e(info.name)+'</b><p>'+e(info.start)+' → '+e(info.end)+'<br>편도 '+info.km+'km · '+formatTime(info.minutes)+'</p>':''}<p>${server?'서버에 저장하고 참가 응답을 공유합니다.':backend.available&&choice.courseId?'현재 서버는 새 코스 일정 저장을 지원하지 않아 이 기기에 저장합니다. 공유 코드는 전달할 수 있지만 참가 응답은 기기 간 합쳐지지 않습니다.':'이 기기에 저장합니다. 참가 응답은 기기 간 합쳐지지 않습니다.'}</p>${info?'<small>GPS 경로 안내와 자동 완주 판정은 준비 중입니다.</small>':''}</div>`;}
+function updatePlanChoice(form){try{const choice=resolvePlanChoice(form.querySelector('[name=planCourse]').value,courseMountains);const title=form.querySelector('[name=title]');if(title.value===title.dataset.autoValue){const m=mountains.find(m=>m.id===choice.mountainId);title.value=m.name+' '+(choice.courseSnapshot?.name||'')+' 함께 걸어요';title.dataset.autoValue=title.value;}const place=form.querySelector('[name=place]');if(!place.value||place.value===place.dataset.autoValue){place.value=choice.courseSnapshot?.start||'';place.dataset.autoValue=place.value;}form.querySelector('#plan-choice-context').innerHTML=planChoiceContext(choice);}catch(error){toast(error.message);}}
+function planDialog(id,courseId){if(id&&!courseMountains.some(m=>m.id===id)){toast('이 산의 코스 일정 연결은 준비 중입니다.');return;}login(()=>{const m=mountains.find(x=>x.id===id)||selected;const option=bukhansanCourses.find(c=>c.id===(courseId||chosenCourse(m.id)?.id));const value=option?.id||'legacy:'+m.id;const choice=resolvePlanChoice(value,courseMountains);showDialog(`<span class="eyebrow">LET’S WALK TOGETHER</span><h2>다음 산행을 약속해요.</h2><form id="plan-form" data-draft-id="${backend.available?serverDraftId():''}"><label>선택한 코스<select name="planCourse"><optgroup label="북한산 정상·성곽 코스">${bukhansanCourses.map(c=>'<option value="'+c.id+'" '+(c.id===value?'selected':'')+'>'+c.name+' · 편도 '+c.km+'km</option>').join('')}</optgroup><optgroup label="기존 둘레길·대표 코스">${courseMountains.map(x=>'<option value="legacy:'+x.id+'" '+('legacy:'+x.id===value?'selected':'')+'>'+x.name+' · '+x.course+'</option>').join('')}</optgroup></select></label><div id="plan-choice-context">${planChoiceContext(choice)}</div><label>일정 이름<input name="title" maxlength="80" data-auto-value="${e(m.name+' '+(option?.name||'')+' 함께 걸어요')}" value="${e(m.name+' '+(option?.name||'')+' 함께 걸어요')}" required></label><div class="form-grid"><label>날짜<input type="date" name="date" required></label><label>시간<input type="time" name="time" value="09:00" required></label></div><label>만나는 장소<input name="place" data-auto-value="${e(choice.courseSnapshot?.start||'')}" value="${e(choice.courseSnapshot?.start||'')}" maxlength="120" placeholder="예: 역 1번 출구 앞 (개인 주소 입력 금지)" required></label><button class="primary wide">일정 만들기</button><p class="form-error" id="form-error" role="alert"></p></form>`);});}
 function reviewDialog(id,existing){login(()=>{photoGeneration++;reviewPhotos=existing?.photos?[...existing.photos]:[];showDialog(`<span class="eyebrow">TRAIL STORIES</span><h2>${mountains.find(m=>m.id===id)?.name} 산행 이야기</h2><form id="review-form" data-mountain="${id}" data-edit="${existing?.id||''}" data-draft-id="${backend.available?serverDraftId():''}" data-revision="${e(existing?.revision||'')}"><label>별점<select name="rating">${[5,4,3,2,1].map(n=>`<option value="${n}" ${existing?.rating==n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select></label><label>후기<textarea name="text" rows="4" maxlength="1000" required placeholder="다음 등산객에게 도움이 될 이야기를 남겨 주세요.">${e(existing?.text||'')}</textarea></label><div id="photo-preview">${reviewPhotoPreview()}</div><label>사진 추가 (최대 3장)<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="muted" id="photo-status">${reviewPhotos.length}장 선택 · ${backend.available?"후기와 함께 연결된 서버에 저장합니다.":"이 기기에만 보관합니다."}</p><button type="button" class="small-link" data-action="clear-photos">첨부 사진 비우기</button><button class="primary wide">후기 저장</button></form>`);});}
 // 3. 실제 GPS 수신. 네이티브 앱에서는 운영체제 위치 서비스, 브라우저에서는 geolocation 사용.
 function locate(){fixStatus='현재 위치를 확인하고 있어요.';toast(fixStatus);if(nativeCall('locate'))return;if(!navigator.geolocation){toast('이 환경에서는 위치 정보를 사용할 수 없어요.');return;}navigator.geolocation.getCurrentPosition(p=>onFix({lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,time:p.timestamp}),()=>toast('위치를 확인하지 못했어요. 권한을 확인하거나 지역 검색을 이용하세요.'),{enableHighAccuracy:true,timeout:15000});}
@@ -236,12 +275,15 @@ function updateRecording() {
     const elapsed = active ? Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000)) : 0;
     $('#live-time').textContent = [Math.floor(elapsed / 3600), Math.floor(elapsed / 60) % 60, elapsed % 60].map(n => String(n).padStart(2, '0')).join(':');
     $('#live-distance').textContent = (active?.km || 0).toFixed(2);
-    $('#gps-status').textContent = fixStatus;
+    $('#gps-status').textContent = recordingMode==='record-only'?fixStatus:chosenCourse(selected.id)?'경로 확인이 끝나면 GPS 안내를 이용할 수 있어요.':fixStatus;
     $('#gps-coordinate').textContent = location ? `현재 좌표 ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}` : '';
-    if(!mapInteractionActive()) $('#live-map').innerHTML=geoMap(routeFor(selected.id),active?.points||[],location,mapOptions(selected,'live'));
+    if(!mapInteractionActive()) $('#live-map').innerHTML=geoMap(recordingMode==='record-only'?null:routeFor(selected.id),active?.points||[],location,{...mapOptions(selected,'live'),recordOnly:recordingMode==='record-only'});
     $('#deviation-status').textContent = active?.alertsEnabled ? (active.deviation?.distance == null ? '이탈 감지: GPS 신호 대기' : `선택 경로까지 약 ${active.deviation.distance}m${active.deviation.outside ? ' · 경로 확인 필요' : ''}`) : '이탈 감지: 사용 안 함';
   }
 function start() {
+    if(recordingMode==='record-only'){toast('위치 기록 시작 버튼을 이용해 주세요.');return;}
+    if(!courseMountains.some(m=>m.id===selected.id)){toast('이 산은 현재 공개자료 탐색 단계입니다.');return;}
+    if(chosenCourse(selected.id)){toast('선택한 코스의 경로 검증이 끝나기 전에는 GPS 안내를 시작할 수 없어요.');return;}
     const alertsEnabled = $('#deviation-enabled')?.checked || false;
     login(async () => {
       if (active || state.activeSession) { toast('이전 산행을 먼저 이어가거나 종료해 주세요.'); return; }
@@ -252,7 +294,7 @@ function start() {
       beginGPS(false);
     });
   }
-function finish(){if(!active)return;showDialog(`<span class="eyebrow">WELL WALKED</span><h2>오늘도 수고했어요.</h2><p>${active.km.toFixed(2)}km · GPS ${active.points.length}개 지점이 기록되었습니다.</p><form id="finish-form"><label class="checkbox"><input type="checkbox" name="complete"> 선택한 코스를 완주했어요.</label><p class="muted">완주 여부는 직접 확인합니다. GPS만으로 판정하지 않습니다.</p><button class="primary wide">산행 종료하고 저장</button></form>`);}
+function finish(){if(!active)return;if(active.mode==='record-only'){showDialog('<h2>위치 기록을 저장할까요?</h2><p>'+active.km.toFixed(2)+'km · GPS '+active.points.length+'개 지점</p><p>완주 판정 없이 이동 기록으로 저장합니다.</p><form id="finish-form"><button class="primary wide">위치 기록 종료하고 저장</button></form>');return;}showDialog(`<span class="eyebrow">WELL WALKED</span><h2>오늘도 수고했어요.</h2><p>${active.km.toFixed(2)}km · GPS ${active.points.length}개 지점이 기록되었습니다.</p><form id="finish-form"><label class="checkbox"><input type="checkbox" name="complete"> 선택한 코스를 완주했어요.</label><p class="muted">완주 여부는 직접 확인합니다. GPS만으로 판정하지 않습니다.</p><button class="primary wide">산행 종료하고 저장</button></form>`);}
 async function saveCourse(id) {
     if (!state.saved.includes(id)) { state.saved.push(id); if (!save()) { state.saved = state.saved.filter(x => x !== id); return; } }
     let cached = Boolean(nativeAndroid() || nativeIOS());
@@ -272,6 +314,7 @@ async function saveCourse(id) {
 async function sharePlan(id) {
     const p = state.plans.find(x => x.id === id);
     if (!p) return;
+    if(p.courseId&&p.storage!=='server'){showDialog(`<h2>코스 일정 코드 공유</h2><p>산길따라 0.8.12 이상 앱에서 ‘함께 가요 → 공유 일정 가져오기’로 아래 코드를 입력하세요. 참가 응답은 기기 간 합쳐지지 않습니다.</p><label>일정 코드<textarea rows="5" readonly>${e(encodePlan(p))}</textarea></label><button class="primary wide" data-action="copy-plan-code">코드 복사</button>`);return;}
     const base = new URL(serverOrigin || locationHref());
     base.hash = p.storage === 'server' ? 'shared/' + id : 'plan/' + encodePlan(p);
     const url = base.href;
@@ -281,7 +324,7 @@ async function sharePlan(id) {
 function locationHref(){return globalThis.location.href;}
 // 4. 버튼의 data-action 값으로 동작을 연결합니다. HTML에 새 버튼을 넣으면 이곳에 동작 추가.
 
-document.addEventListener('input',event=>{if(event.target.id==='search'){query=event.target.value;renderCards();}});
+document.addEventListener('input',event=>{if(event.target.id==='search'){query=event.target.value;discoveryLimit=24;renderCards();}});
 
 // 5. 입력 양식 저장. 데이터는 store.js의 persist()를 통해 현재 기기에 저장합니다.
 
@@ -301,6 +344,7 @@ function switchUser(user) {
   const previous = state.user?.id || 'guest';
   state.journals[previous] = { records: state.records, favorites: state.favorites, profile: state.profile };
   if (previous !== (user?.id || 'guest')) {
+    pendingNationalBackup=null;nationalBackupGeneration++;
     const journal = state.journals[user?.id || 'guest'];
     state.records = journal?.records || [];
     state.favorites = journal?.favorites || [];
@@ -328,8 +372,8 @@ async function refreshServer({includeReviews=true}={}) {
 function beginGPS(resume) {
   fixStatus = 'GPS 신호를 기다립니다. 위치 권한을 확인해 주세요.';
   const handled = nativeCall('start', {
-    resume, startedAt: active.startedAt, alertsEnabled: active.alertsEnabled,
-    routeSegments: active.routeSegments || []
+    resume, startedAt: active.startedAt, alertsEnabled: active.mode==='record-only'?false:active.alertsEnabled,
+    routeSegments: active.mode==='record-only'?[]:active.routeSegments || []
   });
   if (!handled) {
     if (navigator.geolocation) watch = navigator.geolocation.watchPosition(
@@ -376,10 +420,44 @@ async function handleAction(event) {
   try {
     if(action.startsWith('map-')) {changeMapView(action,button.dataset.mapId);return;}
     if(action==='use-bundled-route') {
+      if(chosenCourse(id))throw Error('먼저 기존 둘레길로 전환해 주세요.');
       if(active)throw Error('산행 중에는 경로를 바꿀 수 없습니다.');
       delete state.routes[id];save();selected=mountains.find(m=>m.id===id);closeDialog();globalThis.location.hash='map';render();toast('OSM 기본 경로로 전환했어요.');return;
     }
     switch (action) {
+      case 'release-notes': showDialog(releasePanel());break;
+      case 'discovery-more': discoveryLimit+=24;renderCards();break;
+      case 'scroll-discovery': $('#discovery-controls')?.scrollIntoView({block:'start',behavior:'smooth'});break;
+      case 'national-route-export': downloadJSON(makeNationalRouteBackup(nationalRouteMemoryFor(state)),'sangil-ttara-national-route-favorites.json');break;
+      case 'national-route-import': {pendingNationalBackup=null;nationalBackupGeneration++;showDialog('<h2 class="national-backup-title">전국 경로 즐겨찾기 가져오기</h2><p>현재 '+(state.user?e(state.user.name)+' 계정':'비회원 영역')+'에 추가합니다. 기존 즐겨찾기를 지우지 않으며 계정·GPS 기록·산행 일정은 가져오지 않습니다.</p><form id="national-route-backup-file-form"><label>전국 경로 즐겨찾기 JSON (최대 256KB)<input type="file" accept=".json,application/json" required></label><button class="primary wide">파일 확인</button><p id="form-error" class="form-error" role="alert"></p></form>');break;}
+      case 'national-gpx-favorite': {if(saveNationalRouteMemory(toggleNationalRouteFavorite(nationalRouteMemoryFor(state),id))){const top=window.scrollY;render();window.scrollTo(0,top);toast(nationalRouteMemoryFor(state).favorites.includes(id)?'이 기기의 전국 경로 즐겨찾기에 저장했어요.':'전국 경로 즐겨찾기를 해제했어요.');}break;}
+      case 'national-saved-more': savedRouteLimit+=12;render();break;
+      case 'open-national-route': {const route=nationalRouteById(id);if(!route)throw Error('저장한 경로를 찾지 못했어요.');nationalId=routeMountainId(route);nationalRouteSelections[nationalId]=id;current='national';closeDialog();globalThis.location.hash='mountain/'+nationalId;render();break;}
+      case 'national-facility-more': {const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,facility:{...(options.facility||{}),open:true,limit:Math.min(30,(options.facility?.limit||6)+6)}};const top=window.scrollY;render();window.scrollTo(0,top);break;}
+      case 'national-gpx-compare': {const m=nationalMountain(nationalId);if(current!=='national'||!m)throw Error('먼저 산 상세를 열어주세요.');const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,compared:toggleNationalRouteComparison(m.name,options.compared||[],id)};const top=window.scrollY;render();window.scrollTo(0,top);break;}
+      case 'national-gpx-clear': {if(current!=='national')break;nationalRouteOptions[nationalId]={...(nationalRouteOptions[nationalId]||{}),compared:[]};const top=window.scrollY;render();window.scrollTo(0,top);break;}
+      case 'national-compare': {const mountainId=button.dataset.mountain;const m=nationalMountain(mountainId);if(!m?.referenceCourses.some(c=>c.id===id))throw Error('참고 코스를 찾지 못했습니다.');const ids=nationalCompared[mountainId]||[];if(ids.includes(id))nationalCompared[mountainId]=ids.filter(value=>value!==id);else{if(ids.length>=3)throw Error('참고 코스는 최대 3개를 비교할 수 있어요.');nationalCompared[mountainId]=[...ids,id];}render();break;}
+      case 'open-courses': closeDialog();current='courses';globalThis.location.hash='courses';render();break;
+      case 'course-facility-filter': courseFacilityOptions.kind=button.dataset.kind;render();break;
+      case 'course-facility-focus': focusMapFacility('course-area-'+courseInfoId,facilityById(id));document.querySelector('[data-map-view="course-area-'+courseInfoId+'"]')?.scrollIntoView({block:'center',behavior:'smooth'});break;
+      case 'course-favorite': if(saveCourseMemory(toggleCourseFavorite(courseMemoryFor(state),id))){render();toast(courseMemoryFor(state).favorites.includes(id)?'코스 즐겨찾기에 추가했어요.':'코스 즐겨찾기를 해제했어요.');}break;
+      case 'clear-course-recent': showDialog('<h2>최근 본 코스 목록을 비울까요?</h2><p>즐겨찾기와 산행 기록은 유지됩니다.</p><button class="primary wide" data-action="confirm-clear-course-recent">최근 본 목록만 비우기</button>');break;
+      case 'confirm-clear-course-recent': if(saveCourseMemory({...courseMemoryFor(state),recent:[]})){closeDialog();render();}break;
+      case 'course-filter': courseType=button.dataset.filter;render();break;
+      case 'compare-toggle': comparedCourses=toggleCompared(comparedCourses,id);render();toast(comparedCourses.length+'개 코스를 비교에 담았어요.');break;
+      case 'compare-open': if(comparedCourses.length<2)throw Error('2개 이상 코스를 골라주세요.');globalThis.location.hash='compare';break;
+      case 'choose-course': {
+        if(active||state.activeSession)throw Error('진행 중인 산행을 저장한 뒤 코스를 바꿔주세요.');
+        const choice=bukhansanCourses.find(c=>c.id===id);if(!choice)throw Error('코스를 찾지 못했어요.');
+        const before=state.courseSelections[choice.mountainId];state.courseSelections[choice.mountainId]=choice.id;
+        if(!save()){if(before)state.courseSelections[choice.mountainId]=before;else delete state.courseSelections[choice.mountainId];break;}
+        recordingMode='guided';selected=mountains.find(m=>m.id===choice.mountainId);closeDialog();globalThis.location.hash='map';render();toast(choice.name+'를 선택했어요. GPS 경로는 준비 중입니다.');break;
+      }
+      case 'reset-course': {
+        if(active||state.activeSession)throw Error('산행을 저장한 뒤 코스를 바꿔주세요.');
+        const before=state.courseSelections[id];delete state.courseSelections[id];if(!save()){state.courseSelections[id]=before;break;}render();break;
+      }
+      case 'legacy-course': detailTab='course';detail(mountains.find(m=>m.id===id));break;
       case 'reviews-more': await refreshMountainReviews(id,true);break;
       case 'reviews-refresh': await refreshMountainReviews(id,false);break;
       case 'remove-photo': {const index=Number(button.dataset.index);if(Number.isInteger(index)&&index>=0&&index<reviewPhotos.length){photoGeneration++;reviewPhotos.splice(index,1);updateReviewPhotos();}break;}
@@ -389,7 +467,7 @@ async function handleAction(event) {
       case 'weather-refresh': refreshWeather(mountains.find(m=>m.id===id)); break;
       case 'server-status':
         showDialog(`<span class="eyebrow">CONNECTION</span><h2>${backend.available ? '서버에 연결되어 있어요' : '현재 기기 저장 모드예요'}</h2><p>${serverOrigin ? '앱의 지정 서버: ' + e(serverOrigin) : (nativeAndroid() || nativeIOS()) ? '공유 서버 주소가 아직 준비되지 않았습니다. 지도와 산행 기록은 이 기기에서 이용할 수 있습니다.' : '같은 주소의 미리보기 서버에 연결합니다.'}</p>${backend.error ? `<p class="form-error">${e(backend.error)}</p>` : ''}<p>서버에 저장한 일정·후기와 기기 GPS 기록은 구분해서 보관합니다. 기기 자료를 서버로 자동 업로드하지 않습니다.</p><button class="primary wide" data-action="refresh-server">연결 다시 확인</button>`); break;
-      case 'close': pendingBackup = null; closeDialog(); break;
+      case 'close': pendingBackup = null;pendingNationalBackup=null;nationalBackupGeneration++; closeDialog(); break;
       case 'account':
         accountDialog();
         break;
@@ -411,18 +489,19 @@ async function handleAction(event) {
       case 'locate': locate(); break;
       case 'recommend': recommendDialog(); break;
       case 'filter': filter = button.dataset.filter; render(); break;
-      case 'detail': detailTab = 'course'; detail(mountains.find(m => m.id === id)); break;
+      case 'detail': if(id==='bukhansan'&&!active){closeDialog();globalThis.location.hash='courses';break;} detailTab = 'course'; detail(mountains.find(m => m.id === id)); break;
       case 'detail-tab': detailTab = button.dataset.tab; detail(mountains.find(m => m.id === detailId)); break;
       case 'favorite':
         state.favorites = state.favorites.includes(id) ? state.favorites.filter(x => x !== id) : [...state.favorites, id];
         save(); render(); break;
       case 'select':
-        if (active && selected.id !== id) { toast('기록 중에는 코스를 바꿀 수 없어요.'); return; }
-        selected = mountains.find(m => m.id === id); closeDialog(); globalThis.location.hash = 'map'; render(); break;
-      case 'save-course': await saveCourse(id); break;
+        if(!courseMountains.some(m=>m.id===id))throw Error('이 산은 현재 공개자료 탐색 단계입니다. GPS 산행 준비는 아직 제공하지 않습니다.');
+        if ((active||state.activeSession) && (selected.id !== id||chosenCourse(id))) { toast('기록 중에는 코스를 바꿀 수 없어요.'); return; }
+        const previousChoice=state.courseSelections[id];delete state.courseSelections[id];if(!save()){if(previousChoice)state.courseSelections[id]=previousChoice;break;}recordingMode='guided';selected = mountains.find(m => m.id === id); closeDialog(); globalThis.location.hash = 'map'; render(); break;
+      case 'save-course': if(!courseMountains.some(m=>m.id===id))throw Error('이 산의 오프라인 코스 저장은 준비 중입니다.');if(chosenCourse(id))throw Error('이 코스의 경로 저장은 준비 중입니다.');await saveCourse(id); break;
       case 'remove-save': state.saved = state.saved.filter(x => x !== id); save(); render(); break;
-      case 'import-route': routeImportDialog(id); break;
-      case 'plan': planDialog(id); break;
+      case 'import-route': if(!courseMountains.some(m=>m.id===id))throw Error('이 산의 앱 지도 연결은 준비 중입니다.');if(chosenCourse(id))throw Error('기존 둘레길로 전환한 뒤 해당 경로를 가져와 주세요.');routeImportDialog(id); break;
+      case 'plan': planDialog(id,button.dataset.courseId); break;
       case 'review': reviewDialog(id); break;
       case 'edit-review': {
         const review = state.reviews.find(r => r.id === id);
@@ -438,6 +517,9 @@ async function handleAction(event) {
         state.reviews = state.reviews.filter(r => r.id !== id);reviewPages.delete(review.mountainId);save();detail(mountains.find(m => m.id === review.mountainId));break;
       }
       case 'clear-photos': photoGeneration++;reviewPhotos=[];$('#photo-input').value='';updateReviewPhotos();break;
+      case 'record-only': {if(active||state.activeSession)throw Error('진행 중인 기록을 먼저 저장해 주세요.');const mountain=recordingMountain(id);if(!mountain)throw Error('기록할 산을 선택해 주세요.');selected=mountain;recordingMode='record-only';closeDialog();current='map';globalThis.location.hash='map';render();break;}
+      case 'start-record-only': if(recordingMode==='record-only')startLocationRecording();break;
+      case 'guided-map': if(active||state.activeSession)throw Error('진행 중인 위치 기록을 먼저 저장해 주세요.');recordingMode='guided';if(!courseMountains.some(m=>m.id===selected.id))selected=courseMountains[0];render();break;
       case 'start': start(); break;
       case 'finish':
         if (recoverySessionId) { toast('기기에 남은 GPS 기록을 확인 중입니다.'); break; }
@@ -447,7 +529,8 @@ async function handleAction(event) {
         const session = state.activeSession;
         if (!session) return;
         if (!state.user || (session.userId && session.userId !== state.user.id)) { toast('기록을 시작한 계정으로 로그인해 주세요.'); return; }
-        active = session;
+        active = enforceRecordingMode(session);state.activeSession=active;recordingMode=active.mode==='record-only'?'record-only':'guided';
+        if(recordingMode!=='record-only')delete state.courseSelections[session.mountainId];
         selected = mountains.find(m => m.id === session.mountainId) || selected;
         if (action === 'resume-session') beginGPS(true);
         else {
@@ -479,6 +562,7 @@ async function handleAction(event) {
         } catch (error) { toast(error.message); }
       }); break;
       case 'share': await sharePlan(id); break;
+      case 'copy-plan-code': {try{await navigator.clipboard.writeText($('#dialog textarea').value);toast('일정 코드를 복사했어요.');}catch{toast('코드 칸을 길게 눌러 복사해 주세요.');}break;}
       case 'copy-share': {
         const textarea = $('#dialog textarea');
         await navigator.clipboard.writeText(textarea.value); toast('링크를 복사했어요.'); break;
@@ -542,6 +626,19 @@ async function handleAction(event) {
 }
 
 async function handleChange(event) {
+  if(current==='national'&&['national-facility-kind','national-facility-origin','national-facility-radius'].includes(event.target.id)){
+    const fields={'national-facility-kind':'kind','national-facility-origin':'origin','national-facility-radius':'radius'};
+    const field=fields[event.target.id],value=field==='radius'?Number(event.target.value):event.target.value;
+    if(field==='kind'&&!['all','restaurant','cafe','parking','toilets'].includes(value)||field==='origin'&&!['start','end'].includes(value)||field==='radius'&&![.5,1,1.5].includes(value))return;
+    const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,facility:{...(options.facility||{}),[field]:value,limit:6,open:true}};
+    const top=window.scrollY;render();window.scrollTo(0,top);document.querySelector('#'+event.target.id)?.focus({preventScroll:true});return;
+  }
+  if(event.target.id==='recording-mountain'){if(active||state.activeSession){event.target.value=selected.id;toast('기록 중에는 산을 바꿀 수 없습니다.');return;}const mountain=recordingMountain(event.target.value);if(mountain){selected=mountain;render();}return;}
+  if(event.target.id==='national-route-sort'&&current==='national'){const sort=event.target.value;if(!['source','short','long'].includes(sort))return;nationalRouteOptions[nationalId]={...(nationalRouteOptions[nationalId]||{}),sort};const top=window.scrollY;render();window.scrollTo(0,top);document.querySelector('#national-route-sort')?.focus({preventScroll:true});return;}
+  if(event.target.id==='national-route-select'&&current==='national'){const m=nationalMountain(nationalId);if(!m||!nationalRoutesFor(m.name).some(r=>r.id===event.target.value))return;nationalRouteSelections[nationalId]=event.target.value;const top=window.scrollY;render();window.scrollTo(0,top);return;}
+  if(event.target.id==='discovery-region'){discoveryRegion=event.target.value;discoveryLimit=24;renderCards();return;}
+  if(event.target.name==='planCourse'){updatePlanChoice(event.target.closest('form'));return;}
+  if(event.target.id==='course-facility-radius'){courseFacilityOptions.radius=Number(event.target.value);render();return;}
   const input = event.target;
   if (input.dataset.checklist) {
     const id = input.dataset.mountain;
@@ -550,9 +647,10 @@ async function handleChange(event) {
     state.checklists[id] = [...items]; save(); detail(mountains.find(m => m.id === id));
   }
   if(input.id==='facility-origin'||input.id==='facility-radius'){if(input.id==='facility-origin')facilityOptions.origin=input.value;else facilityOptions.radius=Number(input.value);detail(mountains.find(m=>m.id===detailId));return;}
+  if(input.id==='course-sort'){courseSort=input.value;render();return;}
   if (input.id === 'map-course') {
     if (active) { toast('기록 중에는 코스를 바꿀 수 없어요.'); input.value = selected.id; return; }
-    selected = mountains.find(m => m.id === input.value); render();
+    const candidate=courseMountains.find(m=>m.id===input.value);if(!candidate){input.value=selected.id;toast('코스가 준비된 산을 선택해 주세요.');return;}selected=candidate;render();
   }
   if(input.id==='photo-input') {
     if(input.disabled)return;
@@ -573,6 +671,20 @@ async function handleSubmit(event) {
   if (submit) submit.disabled = true;
   try {
     switch (form.id) {
+      case 'national-route-backup-file-form': {
+        const file=form.querySelector('input[type="file"]').files[0];if(!file||file.size>NATIONAL_BACKUP_MAX_BYTES)throw Error('256KB 이하의 JSON 파일을 선택해 주세요.');
+        const generation=nationalBackupGeneration,owner=state.user?.id||'guest';
+        const incoming=parseNationalRouteBackup(await file.text());
+        if(generation!==nationalBackupGeneration||owner!==(state.user?.id||'guest')||!form.isConnected||!$('#dialog').open)throw Error('계정 또는 창이 바뀌었습니다. 파일을 다시 선택해 주세요.');
+        const result=mergeNationalRouteBackup(nationalRouteMemoryFor(state),incoming);pendingNationalBackup={incoming,owner};
+        showDialog('<h2 class="national-backup-title">즐겨찾기 복원 전 확인</h2><p>추가 '+result.added+'개 · 이미 저장됨 '+result.existing+'개 · 파일 내 중복 '+incoming.duplicates+'개 · 현재 버전에 없는 경로 '+incoming.unknown+'개</p><p>알 수 없는 경로는 건너뜁니다. 기존 목록은 유지하며, 이 기기의 현재 계정/비회원 목록에만 추가합니다.</p><form id="national-route-restore-form"><button class="primary wide" '+(result.added?'':'disabled')+'>확인한 즐겨찾기 추가</button><button type="button" class="outline wide" data-action="close">취소</button><p id="form-error" class="form-error" role="alert"></p></form>');break;
+      }
+      case 'national-route-restore-form': {
+        if(!pendingNationalBackup||pendingNationalBackup.owner!==(state.user?.id||'guest'))throw Error('계정이 바뀌었습니다. 파일을 다시 선택해 주세요.');
+        const merged=mergeNationalRouteBackup(nationalRouteMemoryFor(state),pendingNationalBackup.incoming);
+        if(!saveNationalRouteMemory(merged.memory))throw Error('저장하지 못했습니다. 기존 즐겨찾기는 유지됩니다.');
+        pendingNationalBackup=null;closeDialog();globalThis.location.hash='my';current='my';render();toast(merged.added+'개 전국 경로 즐겨찾기를 추가했어요.');break;
+      }
       case 'backup-file-form': {
         if (active || state.activeSession) throw Error('진행 중인 산행을 저장해 주세요.');
         const file = form.querySelector('input[type="file"]').files[0];
@@ -600,7 +712,7 @@ async function handleSubmit(event) {
         const oldId = state.user.id;
         await apiRequest('account', 'DELETE', { password: data.password, confirm: data.confirm });
         backend.user = null; switchUser(null);
-        if (data.removeLocal === 'on') delete state.journals[oldId];
+        if (data.removeLocal === 'on') {delete state.journals[oldId];delete state.coursePersonal[oldId];delete state.nationalRoutePersonal[oldId];}
         state.plans = state.plans.filter(p => p.ownerId !== oldId || p.storage !== 'server');
         state.reviews = state.reviews.filter(r => r.userId !== oldId || r.storage !== 'server');
         save(); closeDialog(); render(); toast('서버 계정과 자료를 삭제했어요.'); break;
@@ -621,10 +733,13 @@ async function handleSubmit(event) {
       case 'plan-form': {
         if (!state.user || (backend.available && backend.user?.id !== state.user.id)) throw Error('로그인 상태가 바뀌었습니다. 계정을 다시 확인해 주세요.');
         if (!data.title.trim() || !data.place.trim()) throw Error('일정 이름과 장소를 입력해 주세요.');
-        const plan = backend.available && backend.user
-          ? (await apiRequest('plans','POST',{...data,id:form.dataset.draftId||undefined})).plan
-          : { id: uid(), ...data, title: data.title.trim(), place: data.place.trim(), responses: [{ userId: state.user.id, name: state.user.name, status: 'yes' }], storage: 'device' };
-        state.plans.unshift(plan); save(); closeDialog(); globalThis.location.hash = 'plans'; render(); break;
+        const choice=resolvePlanChoice(data.planCourse,courseMountains);
+        const {planCourse,...fields}=data;const payload={...fields,...choice};
+        if(!validSchedule(payload.date,payload.time))throw Error('날짜와 시간을 확인해 주세요.');
+        const useServer=serverSupportsCoursePlan(backend,choice.courseId);
+        const plan=useServer?(await apiRequest('plans','POST',{...payload,id:form.dataset.draftId||undefined})).plan
+          :{id:uid(),...payload,title:data.title.trim(),place:data.place.trim(),responses:[{userId:state.user.id,name:state.user.name,status:'yes'}],storage:'device'};
+        state.plans.unshift(plan);if(!save()){if(!useServer){state.plans.shift();throw Error('저장 공간이 부족하여 일정을 저장하지 못했습니다.');}toast('서버에는 저장됐지만 기기 목록을 보관하지 못했습니다.');}closeDialog();globalThis.location.hash='plans';render();break;
       }
       case 'review-form': {
         if (!state.user || (backend.available && backend.user?.id !== state.user.id)) throw Error('로그인 상태가 바뀌었습니다. 계정을 다시 확인해 주세요.');
@@ -662,12 +777,12 @@ async function handleSubmit(event) {
         const old = state.routes[mountain.id];
         state.routes[mountain.id] = route;
         if (!save()) { if (old) state.routes[mountain.id] = old; else delete state.routes[mountain.id]; throw Error('경로를 저장할 공간이 부족합니다.'); }
-        selected = mountain;
+        delete state.courseSelections[mountain.id];save();selected = mountain;
         closeDialog(); globalThis.location.hash = 'map'; render(); toast(`GPX ${route.count}개 좌표를 저장했어요. 여러 구간은 분리해서 표시합니다.`); break;
       }
       case 'finish-form': {
         if (!active) return;
-        const record = { ...active, routeSegments: undefined, date: new Date(active.startedAt).toLocaleDateString('ko-KR'), minutes: (Date.now() - active.startedAt) / 60000, complete: data.complete === 'on' };
+        const record = completedRecord(active,Date.now(),data.complete==='on');
         const previousSession = state.activeSession;
         state.records.unshift(record); state.activeSession = null;
         if (!save()) { state.records.shift(); state.activeSession = previousSession; throw Error('기록을 저장할 공간이 부족합니다.'); }
@@ -685,7 +800,7 @@ async function handleSubmit(event) {
           state.plans = [...state.plans.filter(p => p.id !== sharedId), plan];
           save(); closeDialog(); globalThis.location.hash = 'plans'; render(); break;
         }
-        const plan = decodePlan(data.code.trim(), mountains);
+        const plan = decodePlan(data.code.trim(), courseMountains);
         if (!state.plans.some(p => p.id === plan.id)) state.plans.unshift(plan);
         save(); closeDialog(); globalThis.location.hash = 'plans'; render(); break;
       }
@@ -698,6 +813,7 @@ async function handleSubmit(event) {
   } finally { if (submit?.isConnected) submit.disabled = false; }
 }
 
+document.addEventListener('toggle',event=>{const panel=event.target;if(current==='national'&&panel.isConnected&&panel.matches?.('.national-facility-panel')){const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,facility:{...(options.facility||{}),open:panel.open}};}},true);
 document.addEventListener('pointerdown',startMapDrag);
 document.addEventListener('pointermove',moveMapDrag);
 document.addEventListener('pointerup',endMapDrag);
@@ -715,11 +831,12 @@ async function initialize() {
     // 진행 중인 기록은 계정이 맞는지 확인한 뒤 사용자가 명시적으로 복구합니다.
     switchUser(backend.user);
     try { await refreshServer(); } catch (error) { toast(error.message); }
-    route(); connection();
+    if(!['course','courses','compare','national'].includes(current))render(); connection();
   }
   setInterval(() => {
     if (current === 'plans' && document.visibilityState === 'visible' && !$('#dialog').open) refreshServer({includeReviews:false}).catch(error => toast(error.message));
   }, 10000);
+  document.documentElement?.setAttribute('data-app-ready','true');
   if (state.activeSession) toast('저장되지 않은 산행이 있어요. 등산 지도에서 복구할 수 있습니다.');
 }
 initialize();
