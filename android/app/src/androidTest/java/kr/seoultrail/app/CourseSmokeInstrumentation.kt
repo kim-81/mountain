@@ -46,12 +46,15 @@ class CourseSmokeInstrumentation : Instrumentation() {
             bitmap.recycle()
         }
         fun scrollToSection(selector: String) {
-            repeat(10) {
-                if(js("document.querySelector("+org.json.JSONObject.quote(selector)+").getBoundingClientRect().top<300") != "true") {
+            repeat(40) {
+                val top=js("document.querySelector("+org.json.JSONObject.quote(selector)+").getBoundingClientRect().top").toDoubleOrNull() ?: error("Section position unavailable")
+                if(top>=70&&top<300)return
+                run {
                     val metrics=targetContext.resources.displayMetrics
                     val x=metrics.widthPixels*.5f
                     val y=metrics.heightPixels*.78f
-                    val endY=metrics.heightPixels*.25f
+                    val delta=((top-140)*metrics.density).toFloat().coerceIn(-metrics.heightPixels*.4f,metrics.heightPixels*.4f)
+                    val endY=y-delta
                     val down=android.os.SystemClock.uptimeMillis()
                     fun touch(action: Int, position: Float) {
                         val event=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,x,position,0)
@@ -64,6 +67,7 @@ class CourseSmokeInstrumentation : Instrumentation() {
                     Thread.sleep(350)
                 }
             }
+            error("Section did not enter viewport: $selector")
         }
         try {
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -248,7 +252,7 @@ class CourseSmokeInstrumentation : Instrumentation() {
             js("document.querySelector('[data-action=\"reset-course\"]').click()")
             until("Boolean(document.querySelector('[data-action=\"start\"]:not(:disabled)'))")
             // 검사 전용 예시 기록. finally에서 기존 저장소를 복원합니다.
-            js("(()=>{const s=JSON.parse(localStorage.getItem('seoul-trail-v1')||'{}'),t=Date.now()-1800000; s.user=null;s.activeSession=null;s.records=[{id:'record-view-test',mountainId:'national-17874a8786b0',date:'가상기기 예시 기록',mode:'record-only',complete:false,startedAt:t,km:1.85,minutes:23,points:Array.from({length:120},(_,i)=>({lat:33.36+i*.00005,lng:126.53+Math.sin(i/16)*.0015,time:t+i*10000+(i>=60?180000:0),accuracy:5}))}];localStorage.setItem('seoul-trail-v1',JSON.stringify(s));location.hash='#my';document.documentElement.removeAttribute('data-app-ready');location.reload()})()")
+            js("(()=>{const s=JSON.parse(localStorage.getItem('seoul-trail-v1')||'{}'),t=Date.now()-1800000; s.user=null;s.activeSession=null;s.reviews=[];s.records=[{id:'record-view-test',mountainId:'national-17874a8786b0',date:'가상기기 예시 기록',mode:'record-only',complete:false,startedAt:t,km:1.85,minutes:23,points:Array.from({length:120},(_,i)=>({lat:33.36+i*.00005,lng:126.53+Math.sin(i/16)*.0015,time:t+i*10000+(i>=60?180000:0),accuracy:5}))}];localStorage.setItem('seoul-trail-v1',JSON.stringify(s));location.hash='#my';document.documentElement.removeAttribute('data-app-ready');location.reload()})()")
             until("document.documentElement.getAttribute('data-app-ready')==='true'&&Boolean(document.querySelector('[data-action=\"record-detail\"]'))")
             js("document.querySelector('[data-action=\"record-detail\"]').click()")
             until("Boolean(document.querySelector('.record-path'))")
@@ -259,6 +263,28 @@ class CourseSmokeInstrumentation : Instrumentation() {
             js("document.querySelector('[data-action=\"close\"]').click()")
             check(js("JSON.parse(localStorage.getItem('seoul-trail-v1')).records[0].points.length===120") == "true")
             result.putBoolean("recordPathDetailTested",true)
+            js("document.querySelector('.record [data-action=\"review\"]').click()")
+            until("Boolean(document.querySelector('#review-form')||document.querySelector('#login-form'))")
+            js("(()=>{const f=document.querySelector('#login-form');if(f){f.querySelector('[name=nickname]').value='전국후기검사';f.requestSubmit()}})()")
+            until("Boolean(document.querySelector('#review-form'))")
+            check(js("document.querySelector('#review-form').dataset.storage==='device'") == "true")
+            js("document.querySelector('#review-form [name=text]').value='가상기기에서 작성한 한라산 예시 후기';document.querySelector('#review-form').requestSubmit()")
+            until("Boolean(document.querySelector('#national-review-panel .review'))")
+            check(js("document.querySelector('#national-review-panel').textContent.includes('가상기기에서 작성한 한라산 예시 후기')") == "true")
+            js("document.querySelector('#national-review-panel [data-action=\"edit-review\"]').click()")
+            until("Boolean(document.querySelector('#review-form'))")
+            js("document.querySelector('#review-form [name=text]').value='수정한 한라산 예시 후기';document.querySelector('#review-form').requestSubmit()")
+            until("Boolean(document.querySelector('#national-review-panel'))&&document.querySelector('#national-review-panel').textContent.includes('수정한 한라산 예시 후기')")
+            js("document.documentElement.removeAttribute('data-app-ready');location.reload()")
+            until("document.documentElement.getAttribute('data-app-ready')==='true'&&Boolean(document.querySelector('#national-review-panel .review'))")
+            scrollToSection("#national-review-panel")
+            check(js("(()=>{const p=document.querySelector('#national-review-panel').getBoundingClientRect();return p.top>=0&&p.top<300})()") == "true")
+            capture("16-national-review")
+            js("document.querySelector('#national-review-panel [data-action=\"delete-review\"]').click()")
+            until("Boolean(document.querySelector('[data-action=\"confirm-delete-review\"]'))")
+            js("document.querySelector('[data-action=\"confirm-delete-review\"]').click()")
+            until("Boolean(document.querySelector('#national-review-panel'))&&!document.querySelector('#national-review-panel .review')")
+            result.putBoolean("nationalReviewCRUDAndPersistenceTested",true)
             result.putString("result", "PASS: installed version matches screen, home entry, favorite persistence and personal list, course start facilities and filters, 4 courses, comparison, selection, GPS guard, legacy switch")
             result.putString("screenshots", "course-check/01-courses.png,02-compare.png,03-selected.png")
             result.putBoolean("passed", true)

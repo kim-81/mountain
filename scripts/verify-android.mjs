@@ -27,7 +27,7 @@ const required = [
   'js/map-database.js', 'map-data/seoul-osm.json', 'map-data/README.md',
   'map-data/seoul-facilities.json', 'js/national-facilities-data.js','js/national-facilities.js','js/facility-database.js',
   'js/official-notices.js', 'js/official-notices-data.js', 'js/weather.js',
-  'js/weather-points.js','js/weather-data.js', 'js/photo-files.js', 'js/review-client.js', 'server-config.json'
+  'js/weather-points.js','js/weather-data.js', 'js/photo-files.js', 'js/review-mountains.js','js/review-client.js', 'server-config.json'
 ].map(relative => 'assets/web/' + relative);
 if (assets.some(name => /(?:sangil\.sqlite|\.env|build-settings\.json)$/.test(name))) throw Error('개발용 비공개 파일이 APK에 포함되었습니다.');
 const certificateSha256 = signature.match(/certificate SHA-256 digest:\s*([a-f0-9]{64})/i)?.[1];

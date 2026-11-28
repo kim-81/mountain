@@ -1,6 +1,10 @@
-기상청 날씨 연결 준비 안내 — 산길따라 (2026-11-28 확인)
+기상청 날씨 연결 준비 안내 — 산길따라 (2026-11-29 갱신)
 
-지금 사용자가 준비할 일: 공공데이터포털 계정과 단기예보 API 활용 신청
+현재 상태: 사용자가 기상청 활용 승인·인증키 발급 완료를 확인했습니다.
+남은 단계: 서버 환경변수 등록 → 실제 예보 응답 확인 → 승인된 서버 배포.
+인증키는 아직 개발자가 수신하거나 서버에 등록하지 않았습니다.
+
+아래 신청 순서는 재신청 시 참고용입니다.
 
 1. https://www.data.go.kr/data/15084084/openapi.do 를 엽니다.
 2. 공공데이터포털에 회원가입 또는 로그인합니다.
@@ -56,3 +60,17 @@ Railway의 mountain 전용 서비스 환경변수로만 보관하며 서버 재�
 https://www.data.go.kr/data/15084084/openapi.do
 https://data.kma.go.kr/data/rmt/rmtList.do?code=420&pgmNo=572
 https://www.kma.go.kr/wnuri_help/html/weather/short-term.jsp
+
+승인 이후 안전한 연결 순서
+1. 아래 로컬 검사 또는 Railway 서버 설정에 키를 직접 입력합니다. 채팅으로 전송하지 않습니다.
+2. 로컬 검사 시 프로젝트의 .env.example을 .env로 복사하고, KMA_SERVICE_KEY 값에 실제 키를 입력합니다.
+3. 프로젝트 폴더에서 node --env-file=.env scripts/check-weather.mjs 를 실행합니다.
+   키가 없으면 외부 조회 없이 종료합니다. 키·요청 URL은 출력하지 않습니다.
+   성공하면 제공처 kma, 산 이름, 기온·바람·예보 시각·격자를 출력합니다.
+   .env는 Git에서 제외되며 서버 배포 묶음에도 포함하지 않습니다.
+4. 운영 연결 시에는 mountain 전용 Railway 서비스의 Variables에 KMA_SERVICE_KEY를 직접 붙여 넣습니다.
+   공유 변수나 다른 프로젝트에는 넣지 않습니다. 변수 적용 시 재배포가 일어날 수 있으므로 배포 승인 후 진행합니다.
+5. 새 서버의 /api/health에서 features.kmaWeather가 1인지 확인한 뒤 /api/weather/achasan 응답을 검사합니다.
+6. 앱에서 기상청 출처·예보 시각·갱신 실패 안내를 확인해야 실제 연결 완료로 처리합니다.
+
+키를 입력한 화면 캡처, .env, API 요청 URL을 GitHub나 채팅에 올리지 마세요.

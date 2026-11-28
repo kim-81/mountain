@@ -2,6 +2,7 @@ import {planCourseFields} from '../web/js/plan-course.js';
 import { passwordHash, passwordMatches, newId, tokenHash } from './database.mjs';
 import projectPackage from '../package.json' with {type:'json'};
 import { catalogMountains } from '../web/js/catalog.js';
+import {reviewMountainKnown} from '../web/js/review-mountains.js';
 import {createNoticeService} from './notices.mjs';
 import {createWeatherService} from './weather.mjs';
 import {decodeReviewPhoto,reviewPhotoPath,reviewRevision,publicReview,resolveReviewPhotos} from './review-photos.mjs';
@@ -11,6 +12,7 @@ class APIError extends Error {
 }
 const assert = (condition, message, status = 400) => { if (!condition) throw new APIError(status, message); };
 const mountainValid = id => catalogMountains.some(m => m.id === id);
+const reviewMountainValid = reviewMountainKnown;
 const textValid = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
 export function calendarValid(date, time) {
@@ -84,7 +86,7 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const expectedOrigin = publicOrigin || `${request.socket.encrypted ? 'https' : 'http'}://${request.headers.host}`;
         assert((nativeRequest(request) || request.headers.origin === expectedOrigin) && request.headers['x-sangil-request'] === '1', '현재 앱에서 보낸 요청만 처리할 수 있습니다.', 403);
       }
-      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version,features:{coursePlans:1,kmaWeather:1} }); return true; }
+      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version,features:{coursePlans:1,kmaWeather:1,nationalReviews:1} }); return true; }
       const noticeMatch=url.pathname.match(/^\/api\/notices\/(knps|seoultrail|citywall)$/);
       if(noticeMatch&&method==='GET'){send(response,200,{notices:await noticeService(noticeMatch[1])});return true;}
       const weatherMatch=url.pathname.match(/^\/api\/weather\/([a-z0-9-]{1,64})$/);
@@ -212,10 +214,10 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const image=decodeReviewPhoto(photo);
         response.writeHead(200,{'Content-Type':image.mime,'Content-Length':image.bytes.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"});response.end(method==='HEAD'?undefined:image.bytes);return true;
       }
-      const pageMatch=url.pathname.match(/^\/api\/reviews\/page\/(all|[a-z]+)\/(0|[1-9][0-9]{0,14})$/);
+      const pageMatch=url.pathname.match(/^\/api\/reviews\/page\/(all|[a-z0-9-]{1,64})\/(0|[1-9][0-9]{0,14})$/);
       if ((url.pathname === '/api/reviews'||pageMatch) && method === 'GET') {
         const mountainId=pageMatch?.[1]||'all',cursor=Number(pageMatch?.[2]||0),limit=10;
-        assert(mountainId==='all'||mountainValid(mountainId),'코스를 확인해 주세요.');
+        assert(mountainId==='all'||reviewMountainValid(mountainId),'산을 확인해 주세요.');
         const rows=db.prepare(`SELECT reviews.*,reviews.rowid AS cursor,nickname FROM reviews JOIN users ON users.id=reviews.owner_id WHERE (?='all' OR mountain_id=?) AND (?=0 OR reviews.rowid<?) ORDER BY reviews.rowid DESC LIMIT ?`).all(mountainId,mountainId,cursor,cursor,limit+1);
         const total=db.prepare("SELECT count(*) AS n FROM reviews WHERE ?='all' OR mountain_id=?").get(mountainId,mountainId).n;
         const page=rows.slice(0,limit);
@@ -224,7 +226,7 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
       if (url.pathname === '/api/reviews' && method === 'POST') {
         assert(user, '로그인이 필요합니다.', 401);
         const input = await readJSON(request);
-        assert(mountainValid(input.mountainId) && textValid(input.text, 1000) && Number.isInteger(input.rating) && input.rating >= 1 && input.rating <= 5, '후기 내용을 확인해 주세요.');
+        assert(reviewMountainValid(input.mountainId) && textValid(input.text, 1000) && Number.isInteger(input.rating) && input.rating >= 1 && input.rating <= 5, '후기 내용을 확인해 주세요.');
         const id = input.id || newId();
         assert(/^[a-f0-9]{32}$/.test(id), '후기 번호가 올바르지 않습니다.');
         const old = db.prepare('SELECT * FROM reviews WHERE id=?').get(id);

@@ -1,4 +1,14 @@
 import {serverOrigin} from './server-config.js';
+import {catalogMountains} from './catalog.js';
+import {reviewMountainKnown} from './review-mountains.js';
+export function serverSupportsMountainReviews(backend,id){
+  return Boolean(backend?.available&&reviewMountainKnown(id)&&(catalogMountains.some(m=>m.id===id)||backend.features?.nationalReviews===1));
+}
+export function reviewStorageFor(backend,id,existing){
+  if(existing?.storage==='device')return 'device';
+  if(existing?.storage==='server')return 'server';
+  return serverSupportsMountainReviews(backend,id)?'server':'device';
+}
 export function reviewImageURL(value,origin=serverOrigin||globalThis.location?.origin||'') {
   if(typeof value!=='string')return null;
   if(value.length<=700000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value))return value;
