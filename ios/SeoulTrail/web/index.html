@@ -24,12 +24,6 @@
   </div>
   <nav id="bottom-nav" class="bottom-nav" aria-label="하단 메뉴"></nav>
   <dialog id="dialog"><div id="dialog-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
-  <script>
-    if (location.protocol === 'file:' && !window.AndroidTrail && !window.webkit?.messageHandlers?.trail) {
-      document.getElementById('startup-message').textContent = '파일을 직접 여셨습니다. 아래 실행 안내를 확인해 주세요.';
-      document.getElementById('file-open-guide').hidden = false;
-      document.getElementById('connection').textContent = '실행 안내';
-    }
-  </script>
-  <script src="js/native-bundle.js?v=0.9.9"></script>
+  <script src="js/startup.js"></script>
+  <script src="js/native-bundle.js?v=0.9.10"></script>
 </body></html>

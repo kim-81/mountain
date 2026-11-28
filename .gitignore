@@ -30,3 +30,36 @@ outputs/*
 # 앱 실행/검사는 가공한 공개 데이터와 문서를 사용합니다.
 /data-sources/national/gpx-20220112/
 /data-sources/national/facilities/*-part-*.json
+
+# 비공개 자료는 위치가 바뀌어도 업로드하지 않습니다.
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.log
+*.gpx
+!tests/fixtures/기능검사용-가상경로.gpx
+gps-points.jsonl
+sangil-ttara-records*.json
+sangil-ttara-account*.json
+sangil-ttara-review-*.json
+sangil-ttara-national-route-favorites*.json
+.envrc
+backups/
+private-data/
+*.sqlite.*
+*.sqlite3.*
+*.db.*
+*.jsonl
+*.bak
+*.backup
+*.dump

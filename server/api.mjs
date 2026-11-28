@@ -122,7 +122,7 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
       if (url.pathname === '/api/account/export' && method === 'GET') {
         assert(user, '로그인이 필요합니다.', 401);
         const plans = db.prepare('SELECT id,content FROM plans WHERE owner_id=?').all(user.id).map(row => ({ ...JSON.parse(row.content), id: row.id }));
-        const reviews = db.prepare('SELECT reviews.*,users.nickname FROM reviews JOIN users ON users.id=reviews.owner_id WHERE owner_id=?').all(user.id).map(publicReview);
+        const reviews = db.prepare('SELECT reviews.*,users.nickname FROM reviews JOIN users ON users.id=reviews.owner_id WHERE owner_id=?').all(user.id).map(row=>publicReview(row,user.id));
         const responses = db.prepare('SELECT plan_id AS planId,status FROM responses WHERE user_id=?').all(user.id);
         send(response, 200, { user, plans, reviews, responses, exportedAt: new Date().toISOString(), schemaVersion: 2, photoExport: '후기 사진은 각 후기의 개별 JSON 보관 파일에 포함됩니다. 이 요약의 사진 주소는 서버 삭제 후 사용할 수 없습니다.' }); return true;
       }
@@ -221,7 +221,7 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const rows=db.prepare(`SELECT reviews.*,reviews.rowid AS cursor,nickname FROM reviews JOIN users ON users.id=reviews.owner_id WHERE (?='all' OR mountain_id=?) AND (?=0 OR reviews.rowid<?) ORDER BY reviews.rowid DESC LIMIT ?`).all(mountainId,mountainId,cursor,cursor,limit+1);
         const total=db.prepare("SELECT count(*) AS n FROM reviews WHERE ?='all' OR mountain_id=?").get(mountainId,mountainId).n;
         const page=rows.slice(0,limit);
-        send(response, 200, {reviews:page.map(publicReview),total,nextCursor:rows.length>limit?page.at(-1).cursor:null});return true;
+        send(response, 200, {reviews:page.map(row=>publicReview(row,user?.id)),total,nextCursor:rows.length>limit?page.at(-1).cursor:null});return true;
       }
       if (url.pathname === '/api/reviews' && method === 'POST') {
         assert(user, '로그인이 필요합니다.', 401);
@@ -235,14 +235,14 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const previous=old?JSON.parse(old.content):null;
         const photos=resolveReviewPhotos(input.photos||[],id,previous?.photos||[]);
         const same=previous&&previous.text===input.text.trim()&&previous.rating===input.rating&&JSON.stringify(previous.photos)===JSON.stringify(photos);
-        if(same){send(response,200,{review:publicReview({...old,nickname:user.name})});return true;}
+        if(same){send(response,200,{review:publicReview({...old,nickname:user.name},user.id)});return true;}
         assert(!old||!input.revision||input.revision===reviewRevision(old.content),'다른 화면에서 후기를 수정했습니다. 다시 불러온 뒤 저장해 주세요.',409);
         const content = { text: input.text.trim(), rating: input.rating, photos, date: previous?.date||new Date().toISOString().slice(0, 10),updatedAt:new Date().toISOString() };
         const encoded=JSON.stringify(content);
         const usage=db.prepare('SELECT COALESCE(SUM(length(content)),0) AS n FROM reviews WHERE owner_id=? AND id<>?').get(user.id,id).n;
         assert(usage+Buffer.byteLength(encoded)<=20*1024*1024,'계정의 후기 저장 한도(20MB)를 초과했습니다. 이전 사진을 정리해 주세요.',413);
         db.prepare('INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET content=excluded.content').run(id,user.id,input.mountainId,encoded);
-        send(response,200,{review:publicReview({id,owner_id:user.id,mountain_id:input.mountainId,content:encoded,nickname:user.name})});return true;
+        send(response,200,{review:publicReview({id,owner_id:user.id,mountain_id:input.mountainId,content:encoded,nickname:user.name},user.id)});return true;
       }
       const reviewMatch = url.pathname.match(/^\/api\/reviews\/([a-f0-9]{32})$/);
       if (reviewMatch && method === 'DELETE') {

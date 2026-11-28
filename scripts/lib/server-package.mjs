@@ -1,3 +1,5 @@
+import {privateContentReason} from '../../server/private-content.mjs';
+import {privateFilePath} from '../../server/private-files.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -16,6 +18,7 @@ export async function prepareServerPackage(project, destination) {
     const source=path.join(sourceRoot,relative),stat=await fs.lstat(source);
     if(stat.isSymbolicLink()||!stat.isFile())throw Error('일반 파일만 배포할 수 있습니다: '+relative);
     const bytes=await fs.readFile(source),target=path.join(targetRoot,relative);
+    if(privateContentReason(relative.replaceAll(path.sep,'/'),bytes))throw Error('배포 자료에서 비공개 정보가 발견되었습니다: '+relative);
     await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,bytes,{flag:'wx'});
     files.push({path:relative.replaceAll(path.sep,'/'),bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
   }
@@ -24,7 +27,7 @@ export async function prepareServerPackage(project, destination) {
     for(const entry of await fs.readdir(path.join(sourceRoot,relative),{withFileTypes:true})){
       const next=path.join(relative,entry.name);
       if(entry.isSymbolicLink())throw Error('배포 경로에 연결 파일이 있습니다: '+next);
-      if(entry.name.startsWith('.')||/\.(?:sqlite|db|key|pem|p12|apk|gpx)$/i.test(entry.name))throw Error('공개 폴더 안의 비공개/조사 파일을 제거하세요: '+next);
+      if(privateFilePath(next)||/\.apk$/i.test(entry.name))throw Error('공개 폴더 안의 비공개/조사 파일을 제거하세요: '+next);
       if(entry.isDirectory())await copyFolder(next,extensions);
       else if(extensions.has(path.extname(entry.name)))await copyFile(next);
       else throw Error('배포 허용 파일 형식 확인 필요: '+next);

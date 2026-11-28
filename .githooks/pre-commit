@@ -1,0 +1,9 @@
+#!/bin/sh
+if command -v node >/dev/null 2>&1; then
+  node scripts/check-repository-security.mjs --staged
+elif [ -x '/c/Program Files/nodejs/node.exe' ]; then
+  '/c/Program Files/nodejs/node.exe' scripts/check-repository-security.mjs --staged
+else
+  echo 'Node.js is required for the repository security check.' >&2
+  exit 1
+fi

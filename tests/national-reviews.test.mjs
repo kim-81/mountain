@@ -26,6 +26,7 @@ test('전국 산 후기·사진을 두 계정으로 저장·조회·수정·삭�
   const created=await call('reviews','POST',input,a.cookie);assert.equal(created.status,200);assert.equal(created.data.review.mountainId,mountain);
   const photo=await fetch(origin+created.data.review.photos[0]);assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/png');
   const page=await call('reviews/page/'+mountain+'/0','GET',undefined,b.cookie);assert.equal(page.status,200);assert.equal(page.data.total,1);assert.equal(page.data.reviews[0].text,input.text);
+  assert.equal(page.data.reviews[0].userId,undefined);assert.equal((await call('reviews/page/'+mountain+'/0')).data.reviews[0].userId,undefined);assert.equal((await call('reviews/page/'+mountain+'/0','GET',undefined,a.cookie)).data.reviews[0].userId,a.data.user.id);
   assert.equal((await call('reviews/page/achasan/0')).data.total,0);
   assert.equal((await call('reviews/page/national-unknown/0')).status,400);
   assert.equal((await call('reviews','POST',{...input,id:'d'.repeat(32),mountainId:'national-unknown'},a.cookie)).status,400);

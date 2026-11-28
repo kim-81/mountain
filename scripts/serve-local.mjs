@@ -8,29 +8,22 @@ import { openDatabase } from '../server/database.mjs';
 import { createAPI } from '../server/api.mjs';
 import { serverConfig } from '../server/config.mjs';
 import { requestHostAllowed } from '../server/request-host.mjs';
+import {staticFiles} from '../server/static-files.mjs';
+import {insideDirectory} from '../server/private-files.mjs';
 
 const root = fileURLToPath(new URL('../web/', import.meta.url));
 const config = serverConfig();
 const storage = config.dataDirectory;
 await fs.mkdir(storage, { recursive: true });
+if(insideDirectory(await fs.realpath(root),await fs.realpath(storage)))throw Error('개인정보 저장 폴더를 공개 웹 폴더 밖에 지정해 주세요.');
 const database = openDatabase(path.join(storage, 'sangil.sqlite'));
 const handleAPI = createAPI(database, config);
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
+const serveStatic=staticFiles(root);
 
 const server = http.createServer(async (request, response) => {
   if (!requestHostAllowed(request, config)) { response.writeHead(403); response.end('Host not allowed'); return; }
   if (await handleAPI(request, response)) return;
-  try {
-    if (!['GET', 'HEAD'].includes(request.method)) { response.writeHead(405); response.end(); return; }
-    const url = new URL(request.url, 'http://127.0.0.1');
-    const pathname = decodeURIComponent(url.pathname);
-    const target = path.resolve(root, '.' + (pathname.endsWith('/') ? pathname + 'index.html' : pathname));
-    const relative = path.relative(root, target);
-    if (relative.startsWith('..') || path.isAbsolute(relative)) { response.writeHead(403); response.end(); return; }
-    const body = await fs.readFile(target);
-    response.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-    response.end(request.method === 'HEAD' ? undefined : body);
-  } catch { response.writeHead(404); response.end('Not found'); }
+  await serveStatic(request,response);
 });
 server.listen(config.port, config.host, () => {
   console.log(`산길따라: ${config.publicOrigin || `http://127.0.0.1:${config.port}`}`);

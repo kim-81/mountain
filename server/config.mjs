@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {insideDirectory} from './private-files.mjs';
 
 // 프록시 헤더 대신 운영자가 지정한 공개 주소만 신뢰합니다.
 export function serverConfig(env = process.env) {
@@ -16,6 +17,7 @@ export function serverConfig(env = process.env) {
   if (!['127.0.0.1', '0.0.0.0'].includes(host) || (host === '0.0.0.0' && !publicOrigin)) {
     throw Error('외부 수신은 HTTPS 운영 원점을 지정한 호스팅 환경에서만 설정하세요.');
   }
-  return { host, port, publicOrigin,
-    dataDirectory: path.resolve(env.SANGIL_DATA_DIR || fileURLToPath(new URL('../.local-data/', import.meta.url))) };
+  const dataDirectory=path.resolve(env.SANGIL_DATA_DIR||fileURLToPath(new URL('../.local-data/',import.meta.url)));
+  if(insideDirectory(fileURLToPath(new URL('../web/',import.meta.url)),dataDirectory))throw Error('개인정보 저장 폴더를 공개 웹 폴더 밖에 지정해 주세요.');
+  return {host,port,publicOrigin,dataDirectory};
 }
