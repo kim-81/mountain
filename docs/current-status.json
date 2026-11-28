@@ -1,7 +1,7 @@
 {
   "dateKST": "2026-11-28",
-  "version": "0.9.7",
-  "testsPassed": 113,
+  "version": "0.9.8",
+  "testsPassed": 116,
   "personalCourseMemoryLocalOnly": true,
   "courseFavoritesRecentAndInterestSortImplemented": true,
   "accountDataSeparationTested": true,
@@ -58,5 +58,12 @@
     "toilets": 500
   },
   "nationalFacilitiesEmulatorTested": true,
-  "nativeGPSEngineLastVerifiedVersion": "0.9.6"
+  "nativeGPSEngineLastVerifiedVersion": "0.9.6",
+  "recordPathDetailImplemented": true,
+  "recordPathDetailEmulatorTested": true,
+  "recordPathDrawPointLimit": 1200,
+  "recordPathGapSplitMilliseconds": 120000,
+  "recordPathOriginalPointsPreserved": true,
+  "androidEmulatorLastVerifiedVersion": "0.9.8",
+  "kmaUserApplicationStatus": "not-applied-guide-requested"
 }

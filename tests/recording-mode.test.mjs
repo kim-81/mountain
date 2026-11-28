@@ -35,6 +35,7 @@ test('실행 앱은 전국 위치를 수집·저장하되 경로를 넘기지 �
  await app.click('finish');assert.ok(!app.nodes.get('#dialog-body').innerHTML.includes('name="complete"'));
  app.fail(true);await app.submit();app.fail(false);assert.ok(app.stored().activeSession);assert.equal(app.calls.some(c=>c.action==='stop'),false);
  await app.submit();const record=app.stored().records[0];assert.equal(record.mountainId,hallasan.id);assert.equal(record.complete,false);assert.equal(record.mode,'record-only');assert.equal(record.points.length,2);assert.ok(app.calls.some(c=>c.action==='stop'));assert.equal(app.stored().courseSelections.bukhansan,'bukhan-baegundae');
+ const beforeDetail=JSON.stringify(app.stored());await app.click('record-detail',record.id);assert.ok(app.nodes.get('#dialog-body').innerHTML.includes('한라산 · 걸어온 길'));assert.ok(app.nodes.get('#dialog-body').innerHTML.includes('class="record-path"'));assert.equal(JSON.stringify(app.stored()),beforeDetail);
 });
 test('위치 기록 복구도 이탈 알림을 끄고 기존 북한산 코스 선택을 유지한다',async()=>{
  const activeSession={...createLocationSession(hallasan.id,'tester','recovery',Date.now()-5000),alertsEnabled:true,routeSegments:[[{lat:33,lng:126}]]};
