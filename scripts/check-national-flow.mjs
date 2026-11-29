@@ -33,6 +33,11 @@ try {
     await evaluate(`document.querySelector('#search').value='한라산';document.querySelector('#search').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-action="detail"]').click();`);
     await wait(`!!document.querySelector('#national-route-browser')`);
     await must('mountainSummaryAndQuickNavigation',`document.querySelector('.mountain-overview-stats').textContent.includes('GPX')&&document.querySelectorAll('.mountain-quick-nav button').length===6`);
+    await must('officialSourceReviewAndConflictShown',`document.querySelectorAll('.official-review-card').length===4&&document.querySelectorAll('.official-review-card details').length===2&&document.querySelector('#official-course-review').textContent.includes('현재 개방 여부는 미확인')`);
+    await must('officialReviewDoesNotEnableGuidance',`!document.querySelector('[data-action="start"]')&&document.querySelectorAll('#national-route-select option').length===5`);
+    await evaluate('document.querySelector("#official-course-review").scrollIntoView({block:"start"})');await new Promise(r=>setTimeout(r,300));
+    await fs.writeFile(path.join(output,'official-review-390.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+
     await evaluate(`const check=document.querySelector('[data-trip-check="water"]');check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));`);
     await must('preparationChecklistSaved',`document.querySelector('#trip-preparation-count').textContent==='1/6'&&JSON.stringify(JSON.parse(localStorage.getItem('seoul-trail-v1')).tripPreparation).includes('water')`);
     await evaluate(`(()=>{const original=Storage.prototype.setItem;try{Storage.prototype.setItem=()=>{throw Error('test quota')};const check=document.querySelector('[data-trip-check="clothing"]');check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}finally{Storage.prototype.setItem=original;}})()`);
@@ -82,5 +87,5 @@ try {
   }finally{socket?.close();child.kill();await new Promise(r=>setTimeout(r,300));}
   const result={width,ready:stdout.includes('data-app-ready="true"'),noHorizontalOverflow:stdout.includes('data-layout-overflow="false"'),searchBeforeFeatured:stdout.includes('data-search-first="true"'),searchFont16:stdout.includes('data-search-font="16px"'),screenshot};results.push(result);
  }
- const report={results,flow,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===19&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
+ const report={results,flow,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===21&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
 } finally {if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await fs.rm(root,{recursive:true,force:true,maxRetries:3});}

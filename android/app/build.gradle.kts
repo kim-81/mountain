@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "kr.seoultrail.app"
     compileSdk = 35
-    defaultConfig { applicationId = "kr.seoultrail.app"; minSdk = 26; targetSdk = 35; testInstrumentationRunner = providers.gradleProperty("sangilTestRunner").orElse("kr.seoultrail.app.CourseSmokeInstrumentation").get(); versionCode = 36; versionName = "0.9.14" }
+    defaultConfig { applicationId = "kr.seoultrail.app"; minSdk = 26; targetSdk = 35; testInstrumentationRunner = providers.gradleProperty("sangilTestRunner").orElse("kr.seoultrail.app.CourseSmokeInstrumentation").get(); versionCode = 37; versionName = "0.9.15" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

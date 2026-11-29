@@ -1,0 +1,910 @@
+{
+  "checkedDateKST": "2026-11-30",
+  "scope": "운영기관 코스 안내의 구간·거리·시간을 대조. GPX 좌표와 현장·개방 상태는 미검증.",
+  "reviewedMountains": 3,
+  "reviewedCourses": 10,
+  "conflicts": 2,
+  "gpxGuidanceEnabled": false,
+  "mountains": [
+    {
+      "id": "national-8f200f7c7818",
+      "name": "가리산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-c02fb954271f",
+      "name": "가리왕산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-e7771945189f",
+      "name": "가야산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-708445fa19d1",
+      "name": "가지산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-43709c95d8f9",
+      "name": "감악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 9,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-e2c8cf1a3e0f",
+      "name": "강천산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1e4b0b5c9930",
+      "name": "계룡산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1968a5c6f79b",
+      "name": "계방산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-5270f45f7744",
+      "name": "공작산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 10,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "gwanaksan",
+      "name": "관악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 21,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-9579bc3ca6b3",
+      "name": "구병산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-a3d2891dd9db",
+      "name": "금산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-33e7d7e79d40",
+      "name": "금수산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-9abca7d22833",
+      "name": "금오산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 15,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-45b9d4665b18",
+      "name": "금정산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 36,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-0aebb78e2a80",
+      "name": "깃대봉",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-72640ef7e3bf",
+      "name": "남산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-bc13c1af3629",
+      "name": "내연산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-24f99addb790",
+      "name": "내장산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-053ad3aff121",
+      "name": "대둔산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-dea9248eacce",
+      "name": "대암산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-97822c7a9059",
+      "name": "대야산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-a317c6ef91ce",
+      "name": "덕숭산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-bddc6b42e3a5",
+      "name": "덕유산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 10,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-dc941877484f",
+      "name": "덕항산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-891d6be2f422",
+      "name": "도락산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-aa1f172673cf",
+      "name": "도봉산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 19,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-8b935c48a4c2",
+      "name": "두륜산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-509c1d056512",
+      "name": "두타산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 0,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1ff343af0e33",
+      "name": "마니산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-0a47ab82c644",
+      "name": "마이산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-060e92a1a1f6",
+      "name": "명성산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-ca5cf90b29de",
+      "name": "명지산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-93fcc04cbbc3",
+      "name": "모악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-27fdf50c2c2c",
+      "name": "무등산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 31,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-35ce5ee4df4e",
+      "name": "무학산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-f43093901252",
+      "name": "미륵산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-c1922381babc",
+      "name": "민주지산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-747de74ba972",
+      "name": "방장산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-8baef61ae31d",
+      "name": "방태산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-324f88e93123",
+      "name": "백덕산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-255ecbfdf8b2",
+      "name": "백암산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-8c68a117b08d",
+      "name": "백운산(광양)",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1da9834e3e46",
+      "name": "백운산(정선)",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-063365b98fd9",
+      "name": "백운산(포천)",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-d2668fb0c757",
+      "name": "변산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "bukhansan",
+      "name": "북한산",
+      "officialMetadataReviewed": 2,
+      "conflicts": 0,
+      "publicGPXPreviews": 35,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-4b5cc4946515",
+      "name": "비슬산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-cc06993d4b75",
+      "name": "삼악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 15,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1706de667ae8",
+      "name": "서대산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-305403631c66",
+      "name": "선운산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-e63a12657765",
+      "name": "설악산",
+      "officialMetadataReviewed": 4,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-735de368f0eb",
+      "name": "성인봉",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-c24e64c5450e",
+      "name": "소백산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 9,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-3011dab674bd",
+      "name": "소요산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-23d487bae84d",
+      "name": "속리산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-56677eb39aa1",
+      "name": "신불산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 17,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-dc2044df6e7b",
+      "name": "연화산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-c0bf6bbdbf2b",
+      "name": "오대산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-f57cec5716be",
+      "name": "오봉산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-d1f49aa6f30d",
+      "name": "용문산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-ebfbd81aec73",
+      "name": "용화산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-972388141f18",
+      "name": "운문산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 9,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-236ea4b6bef2",
+      "name": "운악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-b136489bf428",
+      "name": "운장산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-0d0235af9e61",
+      "name": "월악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-0fab41f37e97",
+      "name": "월출산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-15bc24fe3fcc",
+      "name": "유명산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-36e6c9df58e9",
+      "name": "응봉산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-d25ffd982153",
+      "name": "장안산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-ab21b3096fe0",
+      "name": "재약산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 14,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-ce15cea777bd",
+      "name": "적상산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-23ba4286b025",
+      "name": "점봉산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-0f3e4bfc7a4f",
+      "name": "조계산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-775f6535e2b5",
+      "name": "주왕산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-c026d40445e5",
+      "name": "주흘산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-8ccc33ae3326",
+      "name": "지리산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-4f2c6b5b0a61",
+      "name": "지리산(통영)",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-8939253f9ca2",
+      "name": "천관산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-3db9098631be",
+      "name": "천마산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 7,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-65d5e9642d73",
+      "name": "천성산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-aef2eb8669d3",
+      "name": "천태산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-e84f20fe7854",
+      "name": "청량산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-61852c88ae72",
+      "name": "추월산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-1949100d43c7",
+      "name": "축령산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-7892c7ed09d2",
+      "name": "치악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 7,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-76fa8951e138",
+      "name": "칠갑산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-7c2f44bee9aa",
+      "name": "태백산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-54a84a4e1ce1",
+      "name": "태화산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 3,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-ec202d0cb98d",
+      "name": "팔공산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 20,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-d6af44f721d7",
+      "name": "팔봉산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-be7c1ed0aa35",
+      "name": "팔영산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 2,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-17874a8786b0",
+      "name": "한라산",
+      "officialMetadataReviewed": 4,
+      "conflicts": 2,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-b5c36cea2ff0",
+      "name": "화악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 6,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-017d3716502c",
+      "name": "화왕산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 5,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-12b35e3b59d2",
+      "name": "황매산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 4,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-7fdb2e9ba7be",
+      "name": "황석산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 10,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-9cae3bdbcf64",
+      "name": "황악산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-be0e38fce0ba",
+      "name": "황장산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 1,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    },
+    {
+      "id": "national-e01c16c2c2a2",
+      "name": "희양산",
+      "officialMetadataReviewed": 0,
+      "conflicts": 0,
+      "publicGPXPreviews": 8,
+      "geometryMatched": 0,
+      "openingStatus": "unknown"
+    }
+  ]
+}

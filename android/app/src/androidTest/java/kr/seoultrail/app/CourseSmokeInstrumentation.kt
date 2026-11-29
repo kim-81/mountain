@@ -117,6 +117,10 @@ class CourseSmokeInstrumentation : Instrumentation() {
             check(js("document.querySelector('.national-detail h1').textContent==='한라산'") == "true")
             check(js("!document.querySelector('#main [data-action=\"start\"]')") == "true")
             capture("07-national-hallasan")
+            check(js("document.querySelectorAll('.official-review-card').length===4&&document.querySelectorAll('.official-review-card details').length===2") == "true")
+            check(js("document.querySelector('#official-course-review').textContent.includes('현재 개방 여부는 미확인')") == "true")
+            result.putBoolean("officialCourseReviewConflictAndScopeTested",true)
+
             js("document.querySelector('#national-route-search').value='없는경유지검사';document.querySelector('#national-route-search').dispatchEvent(new Event('input',{bubbles:true}))")
             check(js("document.querySelector('#national-route-browser').textContent.includes('조건에 맞는 경로가 없어요')") == "true")
             js("document.querySelector('[data-action=\"national-gpx-reset\"]').click();document.querySelectorAll('[data-action=\"national-gpx-select\"]')[1].click()")
