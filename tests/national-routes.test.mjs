@@ -3,7 +3,35 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {parseOfficialGPX,previewSegments} from '../scripts/import-national-routes.mjs';
 import {nationalRouteDataset} from '../web/js/national-routes-data.js';
-import {nationalRoutesFor,nationalRoutesPanel,nationalRoutePreview,sortedNationalRoutes,toggleNationalRouteComparison,routePointMapURL} from '../web/js/national-routes.js';
+import {nationalRoutesFor,nationalRoutesPanel,nationalRoutePreview,sortedNationalRoutes,toggleNationalRouteComparison,routePointMapURL,filteredNationalRoutes,nationalRouteCards} from '../web/js/national-routes.js';
+
+test('전국 경로 검색은 원문 경유지·거리·즐겨찾기를 함께 적용하며 원본을 변경하지 않는다',()=>{
+ const source=nationalRoutesFor('한라산'),before=source.map(r=>r.id);
+ for(const distance of ['under5','5to10','10plus']){
+  const results=filteredNationalRoutes('한라산',{distance,sort:'short'});
+  assert.ok(results.every(r=>distance==='under5'?r.km<5:distance==='5to10'?r.km>=5&&r.km<10:r.km>=10));
+  assert.deepEqual(results.map(r=>r.km),results.map(r=>r.km).toSorted((a,b)=>a-b));
+ }
+ assert.equal(['under5','5to10','10plus'].flatMap(distance=>filteredNationalRoutes('한라산',{distance})).length,source.length);
+ assert.deepEqual(filteredNationalRoutes('한라산',{scope:'favorites',favorites:[source[1].id,'다른 산']}),[source[1]]);
+ assert.equal(filteredNationalRoutes('한라산',{query:'없는경유지검사'}).length,0);
+ assert.ok(filteredNationalRoutes('한라산',{query:' 경로 ２ '}).some(r=>r.id===source[1].id));
+ assert.deepEqual(nationalRoutesFor('한라산').map(r=>r.id),before);
+});
+
+test('검색 결과는 경로 번호와 선택을 유지하고 결과 밖의 이전 선택을 명확히 알린다',()=>{
+ const routes=nationalRoutesFor('한라산');
+ const html=nationalRouteCards('한라산',routes[0].id,{scope:'favorites',favorites:[routes[1].id],compared:[routes[1].id]});
+ assert.ok(html.includes('경로 2'));assert.ok(html.includes('✓ 비교에 담음'));
+ assert.ok(html.includes('아래 미리보기는 이전에 선택한 경로'));
+ assert.ok(!html.includes('data-id="'+routes[0].id+'"'));
+ const empty=nationalRouteCards('한라산',routes[0].id,{query:'<script>'});
+ assert.ok(empty.includes('조건에 맞는 경로가 없어요'));assert.ok(!empty.includes('<script>'));
+ // ID는 자료에 따라 다를 수 있으므로 실제 ID로도 점검합니다.
+ const mountain=nationalMountains.find(m=>m.name==='한라산');
+ const page=nationalMountainPage(mountain.id);
+ assert.ok(page.includes('aria-label="산 상세 바로가기"'));assert.ok(page.includes('id="national-reference-section"'));
+});
 import {nationalMountainPage,nationalMountains} from '../web/js/discovery.js';
 
 test('공식 GPX 가져오기는 잘못된 좌표·외부 엔티티를 거부하고 분리된 구간을 보존한다',()=>{

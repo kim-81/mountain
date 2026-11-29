@@ -1,10 +1,11 @@
+import {normalizeTripPreparation} from './trip-preparation.js';
 import {enforceRecordingMode} from './recording-mode.js';
 import {normalizeCourseMemory} from './course-memory.js';
 import {normalizeNationalRouteMemory} from './national-route-memory.js';
 // 기존 저장 키를 유지하여 이름/버전 변경 후에도 즐겨찾기와 이력을 보존합니다.
 const key = 'seoul-trail-v1';
 const emptyState = () => ({
-  version: 2, user: null, favorites: [], saved: [], records: [], reviews: [], plans: [],
+  version: 2, tripPreparation: {}, user: null, favorites: [], saved: [], records: [], reviews: [], plans: [],
   routes: {}, checklists: {}, journals: {}, courseSelections: {}, coursePersonal: {}, nationalRoutePersonal: {}, activeSession: null,
   profile: { experience: 1, fitness: 1, minutes: 180, transport: 'transit' }
 });
@@ -32,6 +33,7 @@ export function normalizeState(input) {
   }
   if(input.coursePersonal&&typeof input.coursePersonal==='object'&&!Array.isArray(input.coursePersonal))for(const [key,value] of Object.entries(input.coursePersonal))if(/^[A-Za-z0-9-]{1,80}$/.test(key))result.coursePersonal[key]=normalizeCourseMemory(value);
   if(input.nationalRoutePersonal&&typeof input.nationalRoutePersonal==='object'&&!Array.isArray(input.nationalRoutePersonal))for(const [key,value] of Object.entries(input.nationalRoutePersonal))if(/^[A-Za-z0-9-]{1,80}$/.test(key))result.nationalRoutePersonal[key]=normalizeNationalRouteMemory(value);
+  result.tripPreparation=normalizeTripPreparation(input.tripPreparation);
   const active = input.activeSession;
   if (active && typeof active.id === 'string' && typeof active.mountainId === 'string' && Number.isFinite(active.startedAt) && Number.isFinite(active.km) && active.km >= 0 && Array.isArray(active.points)) result.activeSession = enforceRecordingMode(active);
   return result;
