@@ -55,7 +55,7 @@ test('네이티브 번들 초기화와 기록 복구는 자동 GPS 수집 없이
   assert.equal(ready,true);
   assert.equal(calls.some(call=>call.action==='start'),false);
   if (!recover) {
-    assert.ok(nodes.get('#main').innerHTML.includes('어떤 산을 걸을까요'));
+    assert.ok(nodes.get('#main').innerHTML.includes('id="discovery-controls"'));
     assert.ok(nodes.get('#mountain-grid').innerHTML.includes('북한산'));
     await handlers.get('click')({target:{closest:()=>({disabled:false,dataset:{action:'export'}})}});
     const exported = calls.find(call => call.action === 'export');

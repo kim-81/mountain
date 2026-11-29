@@ -1,6 +1,6 @@
 {
-  "dateKST": "2026-11-29",
-  "version": "0.9.11",
+  "dateKST": "2026-11-30",
+  "version": "0.9.12",
   "testsPassed": 135,
   "personalCourseMemoryLocalOnly": true,
   "courseFavoritesRecentAndInterestSortImplemented": true,
@@ -101,5 +101,14 @@
   "encryptedBackupPassphrasePersisted": false,
   "encryptedBackupPlainMaxBytes": 16777216,
   "encryptedBackupFileMaxBytes": 24117248,
-  "physicalEncryptedBackupFilePickerTested": false
+  "physicalEncryptedBackupFilePickerTested": false,
+  "homeSearchBeforeFeatured": true,
+  "homeLayoutBrowserWidths": [
+    360,
+    390,
+    1280
+  ],
+  "homeLayoutBrowserPassed": true,
+  "androidEmulatorLastTestedVersion": "0.9.11",
+  "designV0912PhysicalDeviceTested": false
 }
