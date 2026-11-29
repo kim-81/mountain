@@ -89,6 +89,10 @@ class CourseSmokeInstrumentation : Instrumentation() {
                                 val reply=org.json.JSONObject().put("requestId",request.getString("requestId")).put("error","검사용 오프라인 통신")
                                 target.post { target.evaluateJavascript("window.onTrailAPI?.("+reply.toString()+")",null) }
                             }
+                            if(request.optString("action")=="export"&&request.optString("filename")=="sangil-ttara-records-encrypted.json"){
+                                val content=org.json.JSONObject.quote(request.optString("content"))
+                                target.post { target.evaluateJavascript("window.__encryptedBackupForTest="+content,null) }
+                            }
                         }
                     },"AndroidTrail")
                     target.evaluateJavascript("document.documentElement.removeAttribute('data-app-ready')",null)
@@ -263,6 +267,28 @@ class CourseSmokeInstrumentation : Instrumentation() {
             js("document.querySelector('[data-action=\"close\"]').click()")
             check(js("JSON.parse(localStorage.getItem('seoul-trail-v1')).records[0].points.length===120") == "true")
             result.putBoolean("recordPathDetailTested",true)
+            check(js("Boolean(globalThis.crypto?.subtle)") == "true")
+            js("document.querySelector('[data-action=\"export-encrypted\"]').click()")
+            until("Boolean(document.querySelector('#encrypted-export-form'))")
+            capture("17-encrypted-backup")
+            js("(()=>{const f=document.querySelector('#encrypted-export-form');f.querySelector('[name=backupPassword]').value='example-backup-phrase-long';f.querySelector('[name=backupRepeat]').value='example-backup-phrase-long';f.querySelector('[name=understand]').checked=true;f.requestSubmit()})()")
+            until("typeof window.__encryptedBackupForTest==='string'")
+            val encryptedBackup=JSONTokener(js("window.__encryptedBackupForTest")).nextValue() as String
+            check(org.json.JSONObject(encryptedBackup).getString("format")=="sangil-ttara-encrypted-records")
+            check(!encryptedBackup.contains("example-backup-phrase-long")&&!encryptedBackup.contains("mountainId"))
+            js("(()=>{const s=JSON.parse(localStorage.getItem('seoul-trail-v1'));s.records=[];localStorage.setItem('seoul-trail-v1',JSON.stringify(s));document.documentElement.removeAttribute('data-app-ready');location.reload()})()")
+            until("document.documentElement.getAttribute('data-app-ready')==='true'&&Boolean(document.querySelector('[data-action=\"import-records\"]'))")
+            js("document.querySelector('[data-action=\"import-records\"]').click()")
+            until("Boolean(document.querySelector('#backup-file-form'))")
+            js("(()=>{const f=document.querySelector('#backup-file-form'),dt=new DataTransfer();dt.items.add(new File(["+org.json.JSONObject.quote(encryptedBackup)+"],'encrypted-test.json',{type:'application/json'}));f.querySelector('input[type=file]').files=dt.files;f.querySelector('[name=backupPassword]').value='wrong-backup-phrase-long';f.requestSubmit()})()")
+            until("document.querySelector('#backup-file-form #form-error').textContent.includes('일치하지')")
+            check(js("JSON.parse(localStorage.getItem('seoul-trail-v1')).records.length===0") == "true")
+            js("document.querySelector('#backup-file-form [name=backupPassword]').value='example-backup-phrase-long';document.querySelector('#backup-file-form').requestSubmit()")
+            until("Boolean(document.querySelector('#restore-records-form'))")
+            js("document.querySelector('#restore-records-form').requestSubmit()")
+            until("Boolean(document.querySelector('.record'))")
+            check(js("(()=>{const r=JSON.parse(localStorage.getItem('seoul-trail-v1')).records;return r.length===1&&r[0].points.length===120&&!r[0].complete})()") == "true")
+            result.putBoolean("encryptedGPSBackupTested",true)
             js("document.querySelector('.record [data-action=\"review\"]').click()")
             until("Boolean(document.querySelector('#review-form')||document.querySelector('#login-form'))")
             js("(()=>{const f=document.querySelector('#login-form');if(f){f.querySelector('[name=nickname]').value='전국후기검사';f.requestSubmit()}})()")

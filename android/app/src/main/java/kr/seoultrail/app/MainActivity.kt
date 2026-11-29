@@ -104,7 +104,7 @@ class MainActivity : Activity() {
                     if (exportContent != null) { error("파일 저장 창을 먼저 닫아 주세요."); return@runOnUiThread }
                     val objectData = runCatching { JSONObject(message) }.getOrNull() ?: return@runOnUiThread
                     val content = objectData.optString("content")
-                    if (content.toByteArray(Charsets.UTF_8).size > 16 * 1024 * 1024) { error("기록이 너무 큽니다. 이전 기록을 나누어 정리해 주세요."); return@runOnUiThread }
+                    if (content.toByteArray(Charsets.UTF_8).size > 24 * 1024 * 1024) { error("기록이 너무 큽니다. 이전 기록을 나누어 정리해 주세요."); return@runOnUiThread }
                     exportContent = content
                     val filename = objectData.optString("filename").takeIf { it.matches(Regex("[a-zA-Z0-9._-]+\\.(json|gpx)")) } ?: "sangil-ttara-records.json"
                     runCatching { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {

@@ -22,6 +22,7 @@ test('인증키·DB·실제 고객 내보내기와 이름이 바뀐 DB도 검사
  assert.equal(privateFilePath('outputs/new-release.apk',{repository:true}),true);
  assert.ok(privateContentReason('.env.example',Buffer.from('KMA_SERVICE_KEY='+('a'.repeat(40)))));
  assert.ok(privateContentReason('settings.json',Buffer.from(JSON.stringify({serviceKey:'a'.repeat(40)}))));
+ assert.ok(privateContentReason('renamed.txt',Buffer.from('{"format":"sangil-ttara-encrypted-records"}')));
  assert.equal(privateContentReason('public-mountains.json',Buffer.from('{"mountains":[{"name":"한라산","lat":33}]}')),null);
  assert.ok(privateContentReason('tests/fixtures/기능검사용-가상기록.json',Buffer.from('{"records":["changed"]}')));
 });

@@ -1,7 +1,7 @@
 (()=>{
 const __modules=Object.create(null);
 __modules["app-release.js"]=(()=>{
-const APP_VERSION="0.9.10";
+const APP_VERSION="0.9.11";
 
 return {APP_VERSION};
 })();
@@ -1535,6 +1535,57 @@ function recordGPX(record, title) {
 
 return {parseRecordBackup,mergeRecordBackup,makeRecordBackup,recordGPX};
 })();
+__modules["encrypted-backup.js"]=(()=>{
+// Web Crypto 표준만 사용합니다. 비밀번호·평문·키를 저장하거나 서버로 보내지 않습니다.
+const ENCRYPTED_BACKUP_FORMAT='sangil-ttara-encrypted-records';
+const ENCRYPTED_BACKUP_MAX_BYTES=23*1024*1024;
+const MAX_PLAIN=16*1024*1024,ITERATIONS=600000;
+const encoder=new TextEncoder();
+const aad=()=>encoder.encode(ENCRYPTED_BACKUP_FORMAT+'|1|PBKDF2-SHA-256|UTF-8-NFC|600000|AES-256-GCM|128');
+function encryptedBackupSupported(){return Boolean(globalThis.crypto?.subtle&&globalThis.crypto?.getRandomValues);}
+function requireCrypto(){if(!encryptedBackupSupported())throw Error('이 환경에서는 안전한 암호화 기능을 사용할 수 없습니다. 최신 앱 또는 HTTPS·로컬 미리보기에서 다시 시도해 주세요.');}
+function passwordBytes(password){
+ if(typeof password==='string')password=password.normalize('NFC');
+ if(typeof password!=='string'||password.length<12||password.length>128||password!==password.trim())throw Error('앞뒤 공백 없이 12~128자의 긴 백업 비밀번호를 입력해 주세요.');
+ return encoder.encode(password);
+}
+function toBase64(bytes){let value='';for(let i=0;i<bytes.length;i+=32768)value+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(value);}
+function fromBase64(value,maximum){
+ if(typeof value!=='string'||value.length>Math.ceil(maximum/3)*4||value.length%4||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error('암호화 백업의 형식을 확인해 주세요.');
+ let raw;try{raw=atob(value);}catch{throw Error('암호화 백업의 형식을 확인해 주세요.');}
+ if(raw.length>maximum||btoa(raw)!==value)throw Error('암호화 백업의 형식을 확인해 주세요.');
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function derive(password,salt,usage){
+ const bytes=passwordBytes(password);
+ try{const material=await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveKey']);return await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ITERATIONS},material,{name:'AES-GCM',length:256},false,[usage]);}
+ finally{bytes.fill(0);}
+}
+function isEncryptedRecordBackup(text){try{return JSON.parse(text)?.format===ENCRYPTED_BACKUP_FORMAT;}catch{return false;}}
+async function encryptRecordBackup(text,password){
+ requireCrypto();if(typeof text!=='string')throw Error('백업 내용을 확인해 주세요.');const plain=encoder.encode(text);
+ try{
+  if(plain.length>MAX_PLAIN)throw Error('암호화 전 기록은 16MB 이하여야 합니다.');
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await derive(password,salt,'encrypt');
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(),tagLength:128},key,plain);
+  return JSON.stringify({format:ENCRYPTED_BACKUP_FORMAT,schemaVersion:1,kdf:{name:'PBKDF2',hash:'SHA-256',passwordEncoding:'UTF-8-NFC',iterations:ITERATIONS,salt:toBase64(salt)},cipher:{name:'AES-GCM',keyBits:256,tagBits:128,iv:toBase64(iv)},data:toBase64(new Uint8Array(cipher))});
+ }finally{plain.fill(0);}
+}
+async function decryptRecordBackup(text,password){
+ requireCrypto();if(typeof text!=='string'||encoder.encode(text).length>ENCRYPTED_BACKUP_MAX_BYTES)throw Error('암호화 백업은 23MB 이하여야 합니다.');
+ let input;try{input=JSON.parse(text);}catch{throw Error('암호화 백업 JSON을 확인해 주세요.');}
+ if(!input||input.format!==ENCRYPTED_BACKUP_FORMAT||input.schemaVersion!==1||input.kdf?.name!=='PBKDF2'||input.kdf.hash!=='SHA-256'||input.kdf.passwordEncoding!=='UTF-8-NFC'||input.kdf.iterations!==ITERATIONS||input.cipher?.name!=='AES-GCM'||input.cipher.keyBits!==256||input.cipher.tagBits!==128)throw Error('지원하지 않는 암호화 백업 형식입니다.');
+ const salt=fromBase64(input.kdf.salt,16),iv=fromBase64(input.cipher.iv,12),data=fromBase64(input.data,MAX_PLAIN+16);
+ if(salt.length!==16||iv.length!==12||data.length<16)throw Error('암호화 백업의 길이를 확인해 주세요.');
+ const key=await derive(password,salt,'decrypt');let plain;
+ try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad(),tagLength:128},key,data));return new TextDecoder('utf-8',{fatal:true}).decode(plain);}
+ catch{throw Error('비밀번호가 일치하지 않거나 파일이 손상되었습니다. 기존 기록은 변경하지 않았습니다.');}
+ finally{plain?.fill(0);data.fill(0);}
+}
+
+return {ENCRYPTED_BACKUP_FORMAT,ENCRYPTED_BACKUP_MAX_BYTES,encryptedBackupSupported,isEncryptedRecordBackup,encryptRecordBackup,decryptRecordBackup};
+})();
 __modules["record-view.js"]=(()=>{
 const {escapeHTML, formatTime}=__modules["core.js"];
 
@@ -1658,6 +1709,7 @@ function courseInfoPage(id,selectedId='',supportOptions={},favorites=[]) {
 return {bukhansanCourses,selectedCourseFor,navigationRouteFor,visibleCourses,toggleCompared,courseListPage,courseComparePage,courseInfoPage};
 })();
 __modules["app.js"]=(()=>{
+const {encryptRecordBackup, decryptRecordBackup, isEncryptedRecordBackup, encryptedBackupSupported, ENCRYPTED_BACKUP_MAX_BYTES}=__modules["encrypted-backup.js"];
 const {recordDetailPanel}=__modules["record-view.js"];
 const {nationalFacilitiesPanel}=__modules["national-facilities.js"];
 const {recordingMountain, createLocationSession, enforceRecordingMode, completedRecord}=__modules["recording-mode.js"];
@@ -1704,6 +1756,7 @@ let discoveryRegion='all',nationalId='',nationalCompared={},nationalRouteSelecti
 let courseFacilityOptions={kind:'all',radius:1};
 let courseType='all',courseSort='default',comparedCourses=[],courseInfoId='';
 let reviewPhotos=[], fixStatus='위치 권한을 허용하면 실제 GPS 기록을 시작합니다.';
+let backupGeneration=0;
 let pendingBackup = null,pendingNationalBackup=null,nationalBackupGeneration=0;
 let pendingRoute = null;
 let recoveryTimer = null;
@@ -1716,8 +1769,8 @@ function nativeCall(action,payload={}) { const message=JSON.stringify({action,..
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(toast.timeout);toast.timeout=setTimeout(()=>$('#toast').classList.remove('visible'),4200);}
 globalThis.onTrailExport = () => toast('기록 파일을 저장했어요.');
 function save(){if(!persist()) {toast('저장 공간이 부족합니다. 사진이나 이전 기록을 정리해 주세요.');return false;}return true;}
-function showDialog(html){pendingRoute=null;$('#dialog-body').innerHTML=`<button class="close" data-action="close" aria-label="닫기">×</button>${html}`;if(!$('#dialog').open)$('#dialog').showModal();}
-function closeDialog(){pendingRoute=null;$('#dialog').close();}
+function showDialog(html){backupGeneration++;pendingRoute=null;$('#dialog-body').innerHTML=`<button class="close" data-action="close" aria-label="닫기">×</button>${html}`;if(!$('#dialog').open)$('#dialog').showModal();}
+function closeDialog(){backupGeneration++;pendingRoute=null;$('#dialog').close();}
 function isDetailVisible(id, tab) {
   return detailId === id && detailTab === tab && $('#dialog').open
     && Boolean($('#dialog-body .detail-tabs'));
@@ -1725,8 +1778,8 @@ function isDetailVisible(id, tab) {
 function downloadJSON(value, filename) {
   downloadFile(JSON.stringify(value, null, 2), filename, 'application/json');
 }
-function downloadFile(content, filename, mime) {
-  if (new TextEncoder().encode(content).byteLength > 16 * 1024 * 1024) throw Error('파일이 16MB를 초과합니다. 기록별 GPX로 나누어 저장해 주세요.');
+function downloadFile(content, filename, mime,maximum=16*1024*1024) {
+  if (new TextEncoder().encode(content).byteLength > maximum) throw Error('파일이 '+Math.floor(maximum/(1024*1024))+'MB를 초과합니다. 기록별 GPX로 나누어 저장해 주세요.');
   if (nativeCall('export', { content, filename })) return;
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const anchor = document.createElement('a');
@@ -1736,7 +1789,7 @@ function downloadFile(content, filename, mime) {
 function accountDialog() {
   if (!state.user) { login(); return; }
   const server = backend.available && backend.user?.id === state.user.id;
-  showDialog(`<span class="eyebrow">YOUR ACCOUNT</span><h2>${e(state.user.name)}님</h2><p>${server ? '서버 계정입니다. GPS 기록과 GPX는 이 기기에 보관합니다.' : '이 기기에서 사용하는 예시 계정입니다.'}</p><div class="account-actions"><button class="outline wide" data-action="export">기기 산행 기록 내보내기</button>${server ? '<button class="outline wide" data-action="export-account">서버의 내 자료 내보내기</button><button class="outline wide" data-action="password-dialog">비밀번호 변경</button><button class="subtle wide" data-action="delete-account-dialog">서버 계정 탈퇴</button>' : ''}<button class="outline wide" data-action="logout">로그아웃</button><button class="subtle wide" data-action="import-plan">공유 일정 코드 가져오기</button></div>`);
+  showDialog(`<span class="eyebrow">YOUR ACCOUNT</span><h2>${e(state.user.name)}님</h2><p>${server ? '서버 계정입니다. GPS 기록과 GPX는 이 기기에 보관합니다.' : '이 기기에서 사용하는 예시 계정입니다.'}</p><div class="account-actions"><button class="outline wide" data-action="export-encrypted">기기 산행 기록 암호화 백업</button>${server ? '<button class="outline wide" data-action="export-account">서버의 내 자료 내보내기</button><button class="outline wide" data-action="password-dialog">비밀번호 변경</button><button class="subtle wide" data-action="delete-account-dialog">서버 계정 탈퇴</button>' : ''}<button class="outline wide" data-action="logout">로그아웃</button><button class="subtle wide" data-action="import-plan">공유 일정 코드 가져오기</button></div>`);
 }
 function login(then) {
     if (state.user && (!backend.available || backend.user?.id === state.user.id)) { then?.(); return; }
@@ -1868,7 +1921,7 @@ function legacyJournalPanel() {
   return '<section class="panel"><h3>이전 버전의 기기 기록이 있어요</h3><p>서버 계정 연결 전 체험 모드에서 보관한 기록·즐겨찾기를 확인하고 현재 영역에 복사할 수 있습니다. 원본은 유지됩니다.</p><button class="outline" data-action="legacy-records">이전 기기 기록 확인</button></section>';
 }
 function personalCoursePanel(){const memory=courseMemoryFor(state);const row=(course,viewedAt)=>`<article class="personal-course-row"><div><a href="#course/${course.id}"><b>${e(course.name)}</b></a><p>편도 ${course.km}km · ${formatTime(course.minutes)}</p>${viewedAt?'<small>'+e(new Date(viewedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))+' 살펴봄</small>':''}</div><div class="button-row"><a class="outline" href="#course/${course.id}">코스 보기</a><button class="primary" data-action="choose-course" data-id="${course.id}">산행 준비</button></div></article>`;return `<section class="personal-courses panel"><div class="section-heading"><h2>즐겨찾는 코스</h2><a class="small-link" href="#courses">코스 둘러보기 →</a></div><p class="muted">현재 ${state.user?'로그인 계정':'비회원'}의 이 기기에 보관합니다. 산 즐겨찾기·오프라인 경로 저장과는 별도입니다.</p>${memory.favorites.map(id=>bukhansanCourses.find(c=>c.id===id)).filter(Boolean).map(c=>row(c)).join('')||'<p class="muted">코스의 하트를 눌러 즐겨찾기에 담아보세요.</p>'}<div class="section-heading"><h2>최근 본 코스</h2>${memory.recent.length?'<button class="small-link" data-action="clear-course-recent">목록 비우기</button>':''}</div><p class="muted">상세 정보를 살펴본 목록입니다. 실제 산행·완주 이력은 아래 기록에서 확인하세요.</p>${memory.recent.map(item=>{const c=bukhansanCourses.find(c=>c.id===item.id);return c?row(c,item.viewedAt):'';}).join('')||'<p class="muted">살펴본 코스가 아직 없어요.</p>'}</section>`;}
-function myPage(){const records=state.records;return `${releasePanel(true)}${pageTitle('YOUR TRAIL JOURNAL','걸어온 길이, 나의 이야기','좋아하는 산과 소중한 걸음을 한곳에 모아요.',`<button class="outline" data-action="account">${state.user?'계정 관리':'로그인 / 체험'}</button>`)}<div class="summary-grid"><div class="panel"><span>나의 산행</span><b>${records.length}<small>회</small></b></div><div class="panel"><span>완주한 코스</span><b>${records.filter(r=>r.complete).length}<small>회</small></b></div><div class="panel"><span>총 이동 거리</span><b>${records.reduce((n,r)=>n+r.km,0).toFixed(1)}<small>km</small></b></div><div class="panel"><span>오프라인 저장</span><b>${state.saved.length}<small>개</small></b></div></div>${personalCoursePanel()}${savedNationalRoutesPanel({...nationalRouteMemoryFor(state),accountLabel:state.user?'member':'guest'},savedRouteLimit)}<div class="section-heading"><h2>나의 산행 기록</h2><div class="record-tools"><button class="small-link" data-action="import-records">기록 가져오기 ↑</button><button class="small-link" data-action="export">기록 내보내기 ↓</button></div></div>${legacyJournalPanel()}${records.length?records.map(r=>`<article class="panel record"><div><span class="eyebrow">${e(r.date)} · ${r.mode==='record-only'?'전국 위치 기록':r.complete?'완주 확인':'산행 기록'}</span><h3>${mountains.find(m=>m.id===r.mountainId)?.name||'산행'}</h3><p>${r.km.toFixed(2)} km · ${formatTime(r.minutes)} · GPS ${r.points.length}개 지점</p><button class="small-link" data-action="record-detail" data-id="${e(r.id)}">걸어온 경로 보기 →</button></div><div><button class="small-link" data-action="export-gpx" data-id="${e(r.id)}">GPX 저장</button> <button class="small-link" data-action="review" data-id="${r.mountainId}">후기 작성</button> <button class="small-link" data-action="delete-record" data-id="${r.id}">삭제</button></div></article>`).join(''):'<div class="empty panel"><h3>아직 기록된 걸음이 없어요.</h3><p>등산 지도에서 GPS 산행을 시작해 보세요.</p><a class="small-link" href="#map">산행 준비하기 →</a></div>'}<div class="section-heading"><h2>즐겨찾는 산</h2><span class="muted">${state.favorites.length}개</span></div><div class="mountain-grid">${mountains.filter(m=>state.favorites.includes(m.id)).map(card).join('')||'<p class="muted">마음에 드는 산의 하트를 눌러 보세요.</p>'}</div><div class="section-heading"><h2>저장한 코스·GPX</h2></div><div class="saved-list">${state.saved.map(id=>{const m=mountains.find(x=>x.id===id);return m?`<div class="panel saved-row"><span>${m.name} · ${routeFor(id)?'배경지도·경로 저장':'배경지도·코스 정보 저장'}</span><button class="small-link" data-action="remove-save" data-id="${id}">저장 해제</button></div>`:'';}).join('')||'<p class="muted">코스 상세에서 오프라인 저장을 선택하세요.</p>'}</div>`;}
+function myPage(){const records=state.records;return `${releasePanel(true)}${pageTitle('YOUR TRAIL JOURNAL','걸어온 길이, 나의 이야기','좋아하는 산과 소중한 걸음을 한곳에 모아요.',`<button class="outline" data-action="account">${state.user?'계정 관리':'로그인 / 체험'}</button>`)}<div class="summary-grid"><div class="panel"><span>나의 산행</span><b>${records.length}<small>회</small></b></div><div class="panel"><span>완주한 코스</span><b>${records.filter(r=>r.complete).length}<small>회</small></b></div><div class="panel"><span>총 이동 거리</span><b>${records.reduce((n,r)=>n+r.km,0).toFixed(1)}<small>km</small></b></div><div class="panel"><span>오프라인 저장</span><b>${state.saved.length}<small>개</small></b></div></div>${personalCoursePanel()}${savedNationalRoutesPanel({...nationalRouteMemoryFor(state),accountLabel:state.user?'member':'guest'},savedRouteLimit)}<div class="section-heading"><h2>나의 산행 기록</h2><div class="record-tools"><button class="small-link" data-action="export-encrypted">암호화 백업 ↓</button><button class="small-link" data-action="import-records">기록 가져오기 ↑</button><button class="small-link" data-action="export">일반 JSON ↓</button></div></div><p class="muted">다른 곳에 보관할 때는 암호화 백업을 권장합니다. 일반 JSON·GPX에는 이동 위치가 암호화되지 않은 상태로 포함됩니다.</p>${legacyJournalPanel()}${records.length?records.map(r=>`<article class="panel record"><div><span class="eyebrow">${e(r.date)} · ${r.mode==='record-only'?'전국 위치 기록':r.complete?'완주 확인':'산행 기록'}</span><h3>${mountains.find(m=>m.id===r.mountainId)?.name||'산행'}</h3><p>${r.km.toFixed(2)} km · ${formatTime(r.minutes)} · GPS ${r.points.length}개 지점</p><button class="small-link" data-action="record-detail" data-id="${e(r.id)}">걸어온 경로 보기 →</button></div><div><button class="small-link" data-action="export-gpx" data-id="${e(r.id)}">GPX 저장</button> <button class="small-link" data-action="review" data-id="${r.mountainId}">후기 작성</button> <button class="small-link" data-action="delete-record" data-id="${r.id}">삭제</button></div></article>`).join(''):'<div class="empty panel"><h3>아직 기록된 걸음이 없어요.</h3><p>등산 지도에서 GPS 산행을 시작해 보세요.</p><a class="small-link" href="#map">산행 준비하기 →</a></div>'}<div class="section-heading"><h2>즐겨찾는 산</h2><span class="muted">${state.favorites.length}개</span></div><div class="mountain-grid">${mountains.filter(m=>state.favorites.includes(m.id)).map(card).join('')||'<p class="muted">마음에 드는 산의 하트를 눌러 보세요.</p>'}</div><div class="section-heading"><h2>저장한 코스·GPX</h2></div><div class="saved-list">${state.saved.map(id=>{const m=mountains.find(x=>x.id===id);return m?`<div class="panel saved-row"><span>${m.name} · ${routeFor(id)?'배경지도·경로 저장':'배경지도·코스 정보 저장'}</span><button class="small-link" data-action="remove-save" data-id="${id}">저장 해제</button></div>`:'';}).join('')||'<p class="muted">코스 상세에서 오프라인 저장을 선택하세요.</p>'}</div>`;}
 function render(){nav();if(current==='national'){$('#main').innerHTML=nationalMountainPage(nationalId,nationalCompared[nationalId]||[],nationalRouteSelections[nationalId]||'',{...(nationalRouteOptions[nationalId]||{}),favorites:nationalRouteMemoryFor(state).favorites,facilityHTML:nationalFacilitiesPanel(nationalMountain(nationalId)?.name,nationalRouteSelections[nationalId],nationalRouteOptions[nationalId]?.facility||{})},nationalMountain(nationalId)?nationalPreparation(nationalMountain(nationalId)):'')+(nationalMountain(nationalId)?'<section class="panel national-review-panel" id="national-review-panel" tabindex="-1">'+mountainReviewsPanel(nationalMountain(nationalId))+'</section>':'');return;}if(current==='courses'){$('#main').innerHTML=courseListPage({type:courseType,sort:courseSort,compared:comparedCourses,selectedId:state.courseSelections?.bukhansan,favorites:courseMemoryFor(state).favorites,recent:courseMemoryFor(state).recent});return;}if(current==='compare'){$('#main').innerHTML=courseComparePage(comparedCourses);return;}if(current==='course'){$('#main').innerHTML=courseInfoPage(courseInfoId,state.courseSelections?.bukhansan,courseFacilityOptions,courseMemoryFor(state).favorites);return;}$('#main').innerHTML=({home,map:mapPage,plans:plansPage,my:myPage}[current]||home)();if(current==='home')renderCards();if(current==='map')updateRecording();}
 function route() {
     const hash = window.location.hash.slice(1);
@@ -2007,6 +2060,7 @@ function switchUser(user) {
   const previous = state.user?.id || 'guest';
   state.journals[previous] = { records: state.records, favorites: state.favorites, profile: state.profile };
   if (previous !== (user?.id || 'guest')) {
+    backupGeneration++;pendingBackup=null;
     pendingNationalBackup=null;nationalBackupGeneration++;
     const journal = state.journals[user?.id || 'guest'];
     state.records = journal?.records || [];
@@ -2277,12 +2331,16 @@ async function handleAction(event) {
       case 'import-records':
         if (active || state.activeSession) throw Error('진행 중인 산행을 저장한 뒤 기록을 가져와 주세요.');
         pendingBackup = null;
-        showDialog(`<span class="eyebrow">YOUR TRAIL BACKUP</span><h2>산행 기록 가져오기</h2><p>산길따라에서 내보낸 JSON 기록 파일을 선택하세요. 파일을 확인한 뒤 추가할 기록 수를 보여드립니다.</p><p>현재 ${state.user ? e(state.user.name) + ' 계정' : '비회원 영역'}에 추가합니다. 기존 기록은 덮어쓰지 않으며 로그인 정보·서버 일정·후기는 가져오지 않습니다.</p><form id="backup-file-form"><label>기록 JSON 파일 (최대 16MB)<input type="file" accept=".json,application/json" required></label><button class="primary wide">파일 확인</button><p id="form-error" class="form-error" role="alert"></p></form>`); break;
+        showDialog(`<span class="eyebrow">YOUR TRAIL BACKUP</span><h2>산행 기록 가져오기</h2><p>산길따라에서 내보낸 JSON 기록 파일을 선택하세요. 파일을 확인한 뒤 추가할 기록 수를 보여드립니다.</p><p>현재 ${state.user ? e(state.user.name) + ' 계정' : '비회원 영역'}에 추가합니다. 기존 기록은 덮어쓰지 않으며 로그인 정보·서버 일정·후기는 가져오지 않습니다.</p><form id="backup-file-form"><label>기록 JSON 파일 (일반 16MB · 암호화 23MB)<input type="file" accept=".json,application/json" required></label><label>암호화 백업 비밀번호 (일반 JSON은 비워 두세요)<input type="password" name="backupPassword" maxlength="128" autocomplete="off"></label><button class="primary wide">파일 확인</button><p id="form-error" class="form-error" role="alert"></p></form>`); break;
       case 'refresh-server':
         await connectBackend();
         if (!backend.available) throw Error(backend.error || '공유 서버가 아직 설정되지 않았거나 연결할 수 없습니다. 기기 기록은 유지됩니다.');
         if (!active && !state.activeSession) switchUser(backend.user);
         await refreshServer(); connection(); toast('서버 정보를 확인했어요.'); break;
+      case 'export-encrypted': {
+        if(!encryptedBackupSupported())throw Error('이 환경에서는 암호화 백업을 사용할 수 없습니다. 최신 앱 또는 HTTPS·로컬 미리보기를 이용해 주세요.');
+        showDialog('<span class="eyebrow">PRIVATE TRAIL BACKUP</span><h2>산행 기록 암호화 백업</h2><p>현재 영역의 저장된 기록만 백업합니다. 로그인 정보·일정·후기·사진과 진행 중인 기록은 포함하지 않습니다.</p><p>파일에는 비밀번호를 저장하지 않습니다. 비밀번호를 잊으면 복구할 수 없으며, 기존 기기 기록은 그대로 유지합니다.</p><form id="encrypted-export-form"><label>백업 비밀번호 (12~128자)<input name="backupPassword" type="password" minlength="12" maxlength="128" autocomplete="off" required></label><label>비밀번호 다시 입력<input name="backupRepeat" type="password" minlength="12" maxlength="128" autocomplete="off" required></label><p class="muted">다른 계정의 비밀번호를 재사용하지 말고 긴 문구를 사용하세요. 백업 파일과 비밀번호는 따로 보관하세요.</p><label class="checkbox"><input type="checkbox" name="understand" required> 비밀번호를 잊으면 복구할 수 없음을 확인했습니다.</label><button class="primary wide">암호화 파일 저장</button><p id="form-error" class="form-error" role="alert"></p></form>');break;
+      }
       case 'export': {
         downloadJSON(makeRecordBackup(state.records), 'sangil-ttara-records.json'); break;
       }
@@ -2354,18 +2412,37 @@ async function handleSubmit(event) {
         if(!saveNationalRouteMemory(merged.memory))throw Error('저장하지 못했습니다. 기존 즐겨찾기는 유지됩니다.');
         pendingNationalBackup=null;closeDialog();globalThis.location.hash='my';current='my';render();toast(merged.added+'개 전국 경로 즐겨찾기를 추가했어요.');break;
       }
+      case 'encrypted-export-form': {
+        const generation=backupGeneration,owner=state.user?.id||null;
+        try{
+          if(String(data.backupPassword||'').normalize('NFC')!==String(data.backupRepeat||'').normalize('NFC'))throw Error('백업 비밀번호 확인이 일치하지 않습니다.');
+          if(data.understand!=='on')throw Error('비밀번호 분실 시 복구할 수 없음을 확인해 주세요.');
+          const content=await encryptRecordBackup(JSON.stringify(makeRecordBackup(state.records)),data.backupPassword);
+          if(generation!==backupGeneration||owner!==(state.user?.id||null)||form.isConnected===false||!$('#dialog').open)throw Error('계정 또는 창이 바뀌어 파일 저장을 취소했습니다.');
+          downloadFile(content,'sangil-ttara-records-encrypted.json','application/json',ENCRYPTED_BACKUP_MAX_BYTES);closeDialog();
+        }finally{data.backupPassword='';data.backupRepeat='';for(const input of form.querySelectorAll?.('input[type="password"]')||[])input.value='';}
+        break;
+      }
       case 'backup-file-form': {
-        if (active || state.activeSession) throw Error('진행 중인 산행을 저장해 주세요.');
-        const file = form.querySelector('input[type="file"]').files[0];
-        if (!file || file.size > 16 * 1024 * 1024) throw Error('16MB 이하 JSON 기록 파일을 선택해 주세요.');
-        const records = parseRecordBackup(await file.text(), mountains);
-        const preview = mergeRecordBackup(state.records, records, state.user?.id);
-        pendingBackup = { records, userId: state.user?.id || null };
-        showDialog(`<h2>가져올 기록을 확인해 주세요</h2><p>파일의 기록 ${records.length}개 중 <strong>${preview.added}개 추가</strong>, 같은 번호의 기록 ${preview.skipped}개는 건너뜁니다.</p><p>현재 ${state.user ? e(state.user.name) + ' 계정' : '비회원 영역'}에 추가합니다. 기존 기록을 교체하거나 완주 여부를 바꾸지 않습니다.</p><form id="restore-records-form"><button class="primary wide" ${preview.added ? '' : 'disabled'}>확인한 기록 추가</button><p id="form-error" class="form-error" role="alert"></p></form>`); break;
+        const generation=backupGeneration,owner=state.user?.id||null;
+        try{
+          if(active||state.activeSession)throw Error('진행 중인 산행을 저장해 주세요.');
+          const file=form.querySelector('input[type="file"]').files[0];
+          if(!file||file.size>ENCRYPTED_BACKUP_MAX_BYTES)throw Error('일반 JSON은 16MB, 암호화 백업은 23MB 이하로 준비해 주세요.');
+          let text=await file.text();
+          if(generation!==backupGeneration||owner!==(state.user?.id||null)||form.isConnected===false||!$('#dialog').open)throw Error('계정 또는 창이 바뀌었습니다. 파일을 다시 선택해 주세요.');
+          if(isEncryptedRecordBackup(text))text=await decryptRecordBackup(text,data.backupPassword||'');
+          const records=parseRecordBackup(text,mountains);
+          if(generation!==backupGeneration||owner!==(state.user?.id||null)||form.isConnected===false||!$('#dialog').open)throw Error('계정 또는 창이 바뀌었습니다. 파일을 다시 선택해 주세요.');
+          const preview=mergeRecordBackup(state.records,records,state.user?.id);
+          showDialog('<h2>가져올 기록을 확인해 주세요</h2><p>파일의 기록 '+records.length+'개 중 <strong>'+preview.added+'개 추가</strong>, 같은 번호 '+preview.skipped+'개는 건너뜁니다.</p><p>현재 영역에만 추가합니다. 기존 기록과 완주 여부를 덮어쓰지 않습니다.</p><form id="restore-records-form"><button class="primary wide" '+(preview.added?'':'disabled')+'>확인한 기록 추가</button><p id="form-error" class="form-error" role="alert"></p></form>');
+          pendingBackup={records,userId:owner,generation:backupGeneration};
+        }finally{data.backupPassword='';for(const input of form.querySelectorAll?.('input[type="password"]')||[])input.value='';}
+        break;
       }
       case 'restore-records-form': {
         if (active || state.activeSession) throw Error('진행 중인 산행을 저장해 주세요.');
-        if (!pendingBackup || pendingBackup.userId !== (state.user?.id || null)) throw Error('계정이 바뀌었습니다. 파일을 다시 선택해 주세요.');
+        if (!pendingBackup || pendingBackup.generation!==backupGeneration || pendingBackup.userId !== (state.user?.id || null)) throw Error('계정이 바뀌었습니다. 파일을 다시 선택해 주세요.');
         const before = state.records;
         const merged = mergeRecordBackup(before, pendingBackup.records, state.user?.id);
         state.records = merged.records;

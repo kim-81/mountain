@@ -11,8 +11,9 @@ export function privateContentReason(name,bytes){
  if(/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s/:]+:[^\s@]+@/i.test(text))return '비밀번호가 포함된 DB 주소';
  for(const m of text.matchAll(/\b(?:KMA_SERVICE_KEY|RAILWAY_TOKEN|GITHUB_TOKEN|DATABASE_PASSWORD|CLIENT_SECRET|(?:[A-Z][A-Z0-9_]*_)?API_KEY|apiKey|serviceKey)["']?\s*[:=]\s*["'`]?([A-Za-z0-9+/%=_-]{16,})/g))if(!/example|not-real|placeholder|sample|replace|your[_-]/i.test(m[1]))return '설정에 입력된 인증정보';
  if(name==='.env.example'&&text.split(/\r?\n/).some(line=>/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*\S/.test(line)))return '예시 파일에 입력된 실제 설정값';
- if(name.toLowerCase().endsWith('.json')){
+ if(name.toLowerCase().endsWith('.json')||/^[\s\uFEFF]*[\[{]/.test(text)){
   let data;try{data=JSON.parse(text);}catch{return null;}
+  if(data?.format==='sangil-ttara-encrypted-records')return '암호화된 개인 기록 백업';
   const locationPoint=p=>p&&typeof p==='object'&&Number.isFinite(p.lat??p.latitude)&&Number.isFinite(p.lng??p.lon??p.longitude)&&('time' in p||'timestamp' in p||'accuracy' in p);
   if(Array.isArray(data)&&data.some(locationPoint))return '시각·정확도가 포함된 위치 기록';
   if(Array.isArray(data?.records)&&data.records.some(record=>Array.isArray(record?.points)&&record.points.length||Number.isFinite(record?.startedAt)))return '개인 산행 기록 내보내기';

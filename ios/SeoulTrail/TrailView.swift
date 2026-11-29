@@ -55,7 +55,7 @@ struct TrailView: UIViewRepresentable {
                 DispatchQueue.main.async { self?.web?.evaluateJavaScript("window.onTrailAPI?.(\(json))", completionHandler: nil) }
             }
             case "export":
-                guard let content = object["content"] as? String, content.utf8.count <= 16 * 1024 * 1024 else {
+                guard let content = object["content"] as? String, content.utf8.count <= 24 * 1024 * 1024 else {
                     error("기록이 너무 큽니다. 이전 기록을 정리해 주세요."); return
                 }
                 let filename = (object["filename"] as? String ?? "sangil-ttara-records.json")
