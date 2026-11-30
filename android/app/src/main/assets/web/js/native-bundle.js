@@ -1,7 +1,7 @@
 (()=>{
 const __modules=Object.create(null);
 __modules["app-release.js"]=(()=>{
-const APP_VERSION="0.9.16";
+const APP_VERSION="0.9.17";
 
 return {APP_VERSION};
 })();
@@ -1184,16 +1184,31 @@ const noticeSources={
   seoultrail:{name:'서울둘레길 공지',url:'https://gil.seoul.go.kr/bbsctt/list.do?key=2304100032'},
   citywall:{name:'서울 한양도성 공지',url:'https://seoulcitywall.seoul.go.kr/board/B0001.do?bcaId=0&pageIndex=1'}
 };
-function noticeSourceFor(id){return ['inwangsan','bukhaksan'].includes(id)?'citywall':id==='bukhansan'?'knps':'seoultrail';}
+// 공식 통제 목록의 사무소 ID·공원 명칭을 일치시켜 다른 공원의 상태가 섞이지 않게 합니다.
+const knpsOffices={
+ '0001':['지리산','지리산경남'],'0002':['지리산','지리산전북'],'0003':['지리산','지리산전남'],'0004':['경주','경주'],'0005':['계룡산','계룡산'],'0006':['한려해상','한려해상'],'0007':['한려해상','한려해상동부'],'0008':['설악산','설악산'],'0009':['속리산','속리산'],'0010':['내장산','내장산'],'0011':['내장산','내장백암'],'0012':['가야산','가야산'],'0013':['덕유산','덕유산'],'0014':['태안해안','태안해안'],'0015':['다도해해상','다도해해상'],'0016':['다도해해상','다도해서부'],'0017':['치악산','치악산'],'0018':['월악산','월악산'],'0019':['북한산','북한산'],'0020':['북한산','북한산도봉'],'0021':['소백산','소백산'],'0022':['소백산','소백산북부'],'0023':['월출산','월출산'],'0024':['변산반도','변산반도'],'0025':['무등산','무등산'],'0026':['무등산','무등산동부'],'0027':['오대산','오대산'],'0028':['주왕산','주왕산'],'0029':['태백산','태백산'],'0030':['팔공산','팔공산동부'],'0031':['팔공산','팔공산서부'],'0032':['금정산','금정산']
+};
+function knpsParkFor(mountain){
+ const name=typeof mountain==='object'?mountain?.name:'';
+ if((typeof mountain==='string'?mountain:mountain?.id)==='bukhansan')return '북한산';
+ if(name==='적상산')return '덕유산';if(name==='도봉산')return '북한산';
+ const exact=['가야산','계룡산','금정산','내장산','덕유산','무등산','북한산','설악산','소백산','속리산','오대산','월악산','월출산','주왕산','지리산','치악산','태백산','팔공산'];
+ return exact.includes(name)?name:null;
+}
+function noticeSourceFor(value){const id=typeof value==='object'?value?.id:value;return knpsParkFor(value)?'knps':['inwangsan','bukhaksan'].includes(id)?'citywall':typeof value==='object'&&id?.startsWith('national-')?null:'seoultrail';}
 function plain(text){return text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<[^>]*>/g,' ').replace(/&(?:#(\d+)|#x([a-f\d]+)|([a-z]+));/gi,(all,n,x,name)=>{if(n||x){const code=parseInt(n||x,n?10:16);return code>0&&code<=0x10ffff?String.fromCodePoint(code):'';}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '}[name.toLowerCase()]||all;}).replace(/\s+/g,' ').trim().slice(0,300);}
 function parseOfficialNotices(sourceId,html,fetchedAt=Date.now()){
   if(!Object.hasOwn(noticeSources,sourceId)||typeof html!=='string'||html.length>2*1024*1024||!Number.isFinite(fetchedAt))throw Error('공식 공지 응답을 확인할 수 없습니다.');
   const source=noticeSources[sourceId],items=[];
   if(sourceId==='knps'){
     for(const row of html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[]){
-      const id=row.match(/rstId=(0019|0020)\b/)?.[1],cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>plain(m[1]));
-      if(!id||cells.length!==4||cells[0]!=='북한산'||!['정상','부분통제','전면통제'].includes(cells[2])||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(cells[3]))continue;
-      items.push({id,title:cells[1],status:cells[2],date:cells[3],url:'https://www.knps.or.kr/front/portal/safe/acsCtrDtl.do?menuNo=8000340&rstId='+id});
+      const id=row.match(/rstId=(\d{4})\b/)?.[1],office=knpsOffices[id],cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>plain(m[1]));
+      if(!office||![3,4].includes(cells.length))continue;
+      const [park,title]=office,status=cells.at(-2),date=cells.at(-1);
+      if(cells[0]!==park||(cells.length===4?cells[1]:cells[0])!==title||!['정상','부분통제','전면통제'].includes(status)||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(date))continue;
+      const stamp=Date.parse(date.replace(' ','T')+':00+09:00');
+      if(!Number.isFinite(stamp)||new Date(stamp+9*3600000).toISOString().slice(0,16).replace('T',' ')!==date)continue;
+      items.push({id,park,title,status,date,url:'https://www.knps.or.kr/front/portal/safe/acsCtrDtl.do?menuNo=8000340&rstId='+id});
     }
   }else if(sourceId==='seoultrail'){
     for(const row of html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[]){
@@ -1216,12 +1231,12 @@ function parseOfficialNotices(sourceId,html,fetchedAt=Date.now()){
     }
   }
   if(!items.length)throw Error('공식 페이지의 표시 형식이 바뀌었거나 공지 자료가 없습니다. 원문을 확인해 주세요.');
-  return {sourceId,source:source.name,url:source.url,fetchedAt,items:[...new Map(items.map(item=>[item.id,item])).values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,24)};
+  return {sourceId,source:source.name,url:source.url,fetchedAt,items:[...new Map(items.map(item=>[item.id,item])).values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,sourceId==='knps'?64:24)};
 }
 function noticeAge(data,now=Date.now()){const age=now-data?.fetchedAt;return !Number.isFinite(age)||age< -60000||age>30*60000?'expired':age>5*60000?'stale':'fresh';}
 
 function selectNotices(data, mountain) {
-  if (data.sourceId === 'knps') return data.items.slice(0, 2);
+  if (data.sourceId === 'knps') {const park=knpsParkFor(mountain);return park?data.items.filter(item=>(item.park||knpsOffices[item.id]?.[0])===park).slice(0,6):[];}
   const number = data.sourceId === 'seoultrail' && mountain.courseId?.match(/^seoul-dulle-(\d+)$/)?.[1];
   const byNumber = number ? new RegExp(`(?:^|[^\\d])0?${number}\\s*코스`) : null;
   const names = [mountain.name];
@@ -1236,17 +1251,21 @@ function selectNotices(data, mountain) {
   return [...relevant, ...other].slice(0, 6);
 }
 
-return {noticeSources,noticeSourceFor,parseOfficialNotices,noticeAge,selectNotices};
+return {noticeSources,knpsOffices,knpsParkFor,noticeSourceFor,parseOfficialNotices,noticeAge,selectNotices};
 })();
 __modules["official-notices.js"]=(()=>{
 const {apiRequest}=__modules["api.js"];
 const {noticeSources, noticeSourceFor, parseOfficialNotices, noticeAge, selectNotices}=__modules["official-notices-data.js"];
 const {escapeHTML: e}=__modules["core.js"];
 const states=new Map();
+const pending=new Map();
 function noticeState(id){const key=noticeSourceFor(id);if(!states.has(key))states.set(key,{status:'idle',data:null,error:null});return states.get(key);}
-async function loadNotices(mountain){
-  const state=noticeState(mountain.id);if(state.status==='loading')return;
-  state.status='loading';state.error=null;const sourceId=noticeSourceFor(mountain.id);
+function loadNotices(mountain){
+  const state=noticeState(mountain),sourceId=noticeSourceFor(mountain);
+  if(!sourceId){state.status='error';state.error='이 산의 공원 통제 자동 조회는 제공하지 않습니다.';return Promise.resolve();}
+  if(pending.has(sourceId))return pending.get(sourceId);
+  state.status='loading';state.error=null;
+  const work=(async()=>{
   try{
     const native=Boolean(globalThis.AndroidTrail||globalThis.webkit?.messageHandlers?.trail);
     const response=await apiRequest((native?'public-notices/':'notices/')+sourceId);
@@ -1254,12 +1273,16 @@ async function loadNotices(mountain){
     if(data?.sourceId!==sourceId||noticeAge(data)==='expired'||!Array.isArray(data.items))throw Error('공지 자료의 유효 시간 또는 형식을 확인할 수 없습니다.');
     state.data=data;state.status='ready';
   }catch(error){state.status='error';state.error=error.message;}
+  finally{pending.delete(sourceId);}
+  })();pending.set(sourceId,work);return work;
 }
 function noticesPanel(mountain){
-  const state=noticeState(mountain.id),sourceId=noticeSourceFor(mountain.id),source=noticeSources[sourceId],data=noticeAge(state.data)==='expired'?null:state.data;
+  const state=noticeState(mountain),sourceId=noticeSourceFor(mountain),source=noticeSources[sourceId],data=noticeAge(state.data)==='expired'?null:state.data;
+  if(!source)return '<p>이 산의 공원 통제 자동 조회는 제공하지 않습니다. 해당 운영기관의 최신 공지를 확인하세요.</p>';
+  const items=data?selectNotices(data,mountain):[];
   const stale=data&&(noticeAge(data)!=='fresh'||data.stale||state.error||!navigator.onLine);
-  return `<div class="weather-strip notice-panel"><div class="weather-heading"><h3>공식 공지·탐방 통제</h3><span class="data-badge sample">${state.status==='loading'?'조회 중':data?(stale?'이전 수신 자료':'공식 페이지 수신'):'연결 미확인'}</span></div><p>${sourceId==='knps'?'아래 상태는 공원 사무소 단위입니다. 선택한 둘레길 구간의 개방 여부를 뜻하지 않습니다.':'공식 게시판의 최근 제목·게시일입니다. 공지 유무로 코스의 개방 여부를 판단하지 않습니다.'}</p>
-  ${data?`<ul class="notice-list">${selectNotices(data,mountain).map(item=>`<li><a href="${e(item.url)}" target="_blank" rel="noopener">${e(item.title)}${item.status?' · '+e(item.status):''} ↗</a><small>${item.status?'공단 표시 갱신 ':'게시 '}${e(item.date)}</small></li>`).join('')}</ul><p>앱 수신 ${e(new Date(data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))}${stale?' · 재확인 필요':''}</p>`:'<p>유효한 공지 자료가 없습니다. 출발 전 공식 원문에서 통제 구간을 확인하세요.</p>'}
+  return `<div class="weather-strip notice-panel"><div class="weather-heading"><h3>공식 공지·탐방 통제</h3><span class="data-badge sample">${state.status==='loading'?'조회 중':data?(stale?'이전 수신 자료':'공식 페이지 수신'):'연결 미확인'}</span></div><p>${sourceId==='knps'?'아래 상태는 공원 사무소 단위입니다. 정상 표시도 선택한 코스·GPX의 개방이나 안전을 뜻하지 않습니다. 사무소를 누르면 공식 상세를 볼 수 있습니다.':'공식 게시판의 최근 제목·게시일입니다. 공지 유무로 코스의 개방 여부를 판단하지 않습니다.'}</p>
+  ${data?`<ul class="notice-list">${items.map(item=>`<li><a href="${e(item.url)}" target="_blank" rel="noopener">${e(item.title)}${item.status?' · '+e(item.status):''} ↗</a><small>${item.status?'공단 표시 기준 ':'게시 '}${e(item.date)}</small></li>`).join('')}</ul>${items.length?'':'<p>수신한 목록에 이 공원의 자료가 없습니다. 현재 상태를 판단하지 말고 공식 원문을 확인하세요.</p>'}<p>앱 수신 ${e(new Date(data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))}${stale?' · 재확인 필요':''}</p>`:'<p>유효한 공지 자료가 없습니다. 출발 전 공식 원문에서 통제 구간을 확인하세요.</p>'}
   ${state.error||data?.error?'<p class="form-error">'+e(state.error||data.error)+'</p>':''}<div class="button-row"><button class="outline" data-action="notices-refresh" data-id="${mountain.id}" ${state.status==='loading'?'disabled':''}>공지 다시 확인</button><a href="${source.url}" target="_blank" rel="noopener">${e(source.name)} 원문 ↗</a></div><p class="muted">코스별 개방 미판정 · 수신 5분 이후 재확인, 30분 경과 자료는 숨깁니다.</p></div>`;
 }
 
@@ -1862,6 +1885,7 @@ function courseInfoPage(id,selectedId='',supportOptions={},favorites=[]) {
 return {bukhansanCourses,selectedCourseFor,navigationRouteFor,visibleCourses,toggleCompared,courseListPage,courseComparePage,courseInfoPage};
 })();
 __modules["app.js"]=(()=>{
+const {knpsParkFor}=__modules["official-notices-data.js"];
 const {toggleOfficialCourseComparison, officialReviewsFor}=__modules["official-course-review.js"];
 const {recordLibraryControls, recordLibraryResults}=__modules["record-library.js"];
 const {tripPreparationItems, tripPreparationFor, updateTripPreparation}=__modules["trip-preparation.js"];
@@ -1975,7 +1999,7 @@ function renderCards() {
     $('#mountain-grid').innerHTML = list.length ? list.slice(0,discoveryLimit).map(card).join('')+(list.length>discoveryLimit?'<button class="outline discovery-more" data-action="discovery-more">산 더 보기 ('+Math.min(discoveryLimit,list.length)+'/'+list.length+')</button>':'') : `<div class="empty"><h3>조건에 맞는 산이 없어요.</h3><p>검색어나 지역·조건을 바꾸면 더 많은 산을 볼 수 있어요.</p><button class="outline" data-action="discovery-reset">전체 산 보기</button></div>`;
   }
 
-function releasePanel(compact=false){let installed='';try{installed=globalThis.AndroidTrail?.appVersion?.()||'';}catch{}const mismatch=installed&&installed!==APP_VERSION;if(compact)return `<div class="release-strip"><span><b>산길따라 ${e(APP_VERSION)}</b> · ${installed?'설치 '+e(installed)+' / ':''}화면 ${e(APP_VERSION)}</span><button class="small-link" data-action="release-notes">업데이트 내역 ↗</button>${mismatch?'<p role="alert">설치·화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요.</p>':''}</div>`;return `<section class="release-panel" aria-label="앱 업데이트 내역"><span class="eyebrow">SANGIL TTARA / UPDATE</span><h2>산길따라 <span data-app-version>${e(APP_VERSION)}</span></h2><p>${installed?'Android 설치 버전 '+e(installed)+' · ':''}화면 버전 ${e(APP_VERSION)}</p>${mismatch?'<p role="alert" class="form-error">설치 버전과 화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요. 기록을 지우거나 앱을 삭제하지 마세요.</p>':''}<p>전국 명산을 지역별로 찾고, 산 소개와 공개자료 참고 코스를 살펴보세요.</p><button class="primary" data-action="open-discovery">전국 산·코스 찾기 →</button><details><summary>최근 반영 내용과 남은 작업</summary><ul><li>산행 기록 산 이름·월별·방식 검색과 최신순·거리순 정렬</li><li>전국 GPX 597개 경유지 검색·거리별 필터·경로 카드·즐겨찾기 보기</li><li>경로 3개 이상인 산 71곳 바로 찾기와 산 상세 빠른 이동 메뉴</li><li>산별 출발 준비 6항목 저장·계정 분리와 위치 기록 조작부 개선</li><li>백운대·북한산성·대남문·보국문 비교와 선택 저장</li><li>전국 106개 산 검색·지역 필터·공개자료 참고 코스 320개 추가</li><li>전국 GPX 원본 시작·끝 주변의 공개 식당·카페·주차장·화장실 자료 추가. 현재 영업·접근성은 미확인</li></ul></details></section>`; }
+function releasePanel(compact=false){let installed='';try{installed=globalThis.AndroidTrail?.appVersion?.()||'';}catch{}const mismatch=installed&&installed!==APP_VERSION;if(compact)return `<div class="release-strip"><span><b>산길따라 ${e(APP_VERSION)}</b> · ${installed?'설치 '+e(installed)+' / ':''}화면 ${e(APP_VERSION)}</span><button class="small-link" data-action="release-notes">업데이트 내역 ↗</button>${mismatch?'<p role="alert">설치·화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요.</p>':''}</div>`;return `<section class="release-panel" aria-label="앱 업데이트 내역"><span class="eyebrow">SANGIL TTARA / UPDATE</span><h2>산길따라 <span data-app-version>${e(APP_VERSION)}</span></h2><p>${installed?'Android 설치 버전 '+e(installed)+' · ':''}화면 버전 ${e(APP_VERSION)}</p>${mismatch?'<p role="alert" class="form-error">설치 버전과 화면 버전이 다릅니다. 앱을 완전히 종료한 뒤 다시 열어주세요. 기록을 지우거나 앱을 삭제하지 마세요.</p>':''}<p>전국 명산을 지역별로 찾고, 산 소개와 공개자료 참고 코스를 살펴보세요.</p><button class="primary" data-action="open-discovery">전국 산·코스 찾기 →</button><details><summary>최근 반영 내용과 남은 작업</summary><ul><li>국립공원공단 32개 사무소의 공개 통제 목록 처리와 등록 산 20곳의 공원별 조회</li><li>공식 출처 7개 산 22개 코스 확대, 편도·왕복 기준 비교와 홈 필터</li><li>산행 기록 산 이름·월별·방식 검색과 최신순·거리순 정렬</li><li>전국 GPX 597개 경유지 검색·거리별 필터·경로 카드·즐겨찾기 보기</li><li>경로 3개 이상인 산 71곳 바로 찾기와 산 상세 빠른 이동 메뉴</li><li>산별 출발 준비 6항목 저장·계정 분리와 위치 기록 조작부 개선</li><li>백운대·북한산성·대남문·보국문 비교와 선택 저장</li><li>전국 106개 산 검색·지역 필터·공개자료 참고 코스 320개 추가</li><li>전국 GPX 원본 시작·끝 주변의 공개 식당·카페·주차장·화장실 자료 추가. 현재 영업·접근성은 미확인</li></ul></details></section>`; }
 function home(){return `${releasePanel(true)}<section class="hero"><div class="hero-art"></div><div class="hero-content"><span class="eyebrow light">A LITTLE CLOSER TO NATURE</span><span class="coverage-pill">전국 ${mountains.length}개 산을 한곳에서</span><h1>오늘은 어느 산으로<br><em>떠나볼까요?</em></h1><p>산과 코스를 찾고, 주변 시설을 확인하세요.<br>나만의 산행은 GPS 기록으로 남겨요.</p><div class="hero-actions"><button class="cream-button" data-action="scroll-discovery">전국 명산 찾기 <span>↗</span></button><a class="hero-secondary" href="#map">GPS 산행 기록 →</a></div><div class="hero-foot"><span>산길따라 · 나의 다음 산행</span><span>산 풍경 일러스트</span></div></div></section><section class="discovery-hub" aria-label="산 검색과 탐색"><div class="section-heading" id="discovery-controls"><div><span class="eyebrow">EXPLORE YOUR NEXT TRAIL</span><h2>전국의 산, 지역별로 찾아요</h2></div><button class="subtle" data-action="locate">◎ 내 주변 산 찾기</button></div><div class="discovery-scope"><label>지역<select id="discovery-region"><option value="all">전국 전체</option>${discoveryRegions.map(region=>`<option value="${region}" ${discoveryRegion===region?'selected':''}>${region}</option>`).join('')}</select></label><p>참고 코스와 GPS 안내 가능 여부는 산 상세에서 확인하세요.</p></div><div class="search-row"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="산 이름이나 지역을 검색하세요" value="${e(query)}" aria-label="산 이름 또는 지역 검색"></label><button class="outline" data-action="recommend">☷ 맞춤 조건</button></div><div class="filter-row">${[['all','전체 산'],['official','공식 출처 코스'],['preview','경로 3개 이상'],['favorites','즐겨찾는 산'],['easy','초보자 추천'],['short','2시간 이내'],['personal','나의 맞춤 추천'],['saved','저장한 코스']].map(([id,label])=>`<button class="chip ${filter===id?'selected':''}" data-action="filter" data-filter="${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}</div><div class="results-meta"><span id="results-count"></span><button class="small-link" data-action="discovery-reset">조건 초기화</button><span>${location?'근사 대표 위치 기준 직선거리순':'전국 목록 · 위치 없이도 이용 가능'}</span></div><div id="mountain-grid" class="mountain-grid"></div></section><div class="national-featured">${['설악산','지리산','한라산'].map(name=>{const m=nationalMountain(mountains.find(x=>x.name===name)?.id);return m?'<button class="panel" data-action="detail" data-id="'+m.id+'"><span>전국 명산</span><b>'+e(m.name)+'</b><small>참고 코스 '+m.referenceCourses.length+'개 →</small></button>':'';}).join('')}</div><div class="journey-actions"><a href="#map"><span>01</span><b>산행 준비</b><small>지도·GPS 기록 확인 →</small></a><a href="#plans"><span>02</span><b>함께 가요</b><small>일정 만들고 공유하기 →</small></a><a href="#my"><span>03</span><b>나의 산행</b><small>기록·즐겨찾기 모아보기 →</small></a></div><div class="info-banner"><span class="info-symbol">i</span><div><b>편안한 산행은, 꼼꼼한 준비에서</b><p>코스를 미리 저장하고 출발 전 날씨와 탐방 통제를 확인하세요. 공식 안내 확인 여부와 경로 준비 상태를 코스별로 확인하세요.</p></div></div>`;}
 function mountainReviewsPanel(m){const reviews=state.reviews.filter(r=>r.mountainId===m.id),reviewPage=reviewPages.get(m.id);return '<p class="muted">'+(serverSupportsMountainReviews(backend,m.id)?'서버의 후기·사진은 로그인하지 않은 사람도 볼 수 있습니다. 이 기기에만 저장한 후기는 다른 휴대폰에 공유되지 않습니다.':'현재는 이 기기에 후기를 보관합니다. 다른 휴대폰에는 공유되지 않습니다.')+'</p>'+`<div class="section-heading compact"><h3>산행 이야기 ${reviewPage?.total==null?reviews.length:reviewPage.total+reviews.filter(r=>r.storage!=='server').length}</h3><button class="small-link" data-action="review" data-id="${m.id}">후기 쓰기 +</button></div>
         ${reviews.length ? reviews.map(r => `<article class="review"><b>${e(r.author)}</b><span>★ ${r.rating} · ${e(r.date)} · ${r.storage === 'server' ? '서버 저장' : '이 기기'}</span><p>${e(r.text)}</p><div class="review-photos">${(r.photos||[]).map(photo=>reviewImageURL(photo)).filter(Boolean).map(photo=>`<img src="${e(photo)}" alt="산행 후기 사진 · 온라인에서 확인" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div>${state.user?.id === r.userId ? `<button class="small-link" data-action="edit-review" data-id="${r.id}">수정</button> <button class="small-link" data-action="delete-review" data-id="${r.id}">삭제</button>` : ''}</article>`).join('') : '<p class="muted">첫 번째 산행 이야기를 남겨 주세요.</p>'}${reviewPage?.error?'<p class="form-error">'+e(reviewPage.error)+'</p>':''}<div class="button-row">${serverSupportsMountainReviews(backend,m.id)?'<button class="outline" data-action="reviews-refresh" data-id="'+m.id+'" '+(reviewPage?.status==='loading'?'disabled':'')+'>후기 새로고침</button>':''}${reviewPage?.nextCursor?'<button class="primary" data-action="reviews-more" data-id="'+m.id+'" '+(reviewPage.status==='loading'?'disabled':'')+'>이전 후기 더 보기</button>':''}</div>${reviewPage?.status==='loading'?'<p role="status">후기를 불러오고 있어요.</p>':''}`;}
@@ -2011,12 +2035,14 @@ function detail(m) {
     if(detailTab==='prepare'&&weatherState(m.id).status==='idle'&&navigator.onLine) refreshWeather(m);
   }
 function refreshNotices(m) {
-  const work=loadNotices(m);
+  if(!m)return;const work=loadNotices(m);
+  if(current==='national'&&nationalId===m.id&&$('#national-control-panel'))$('#national-control-panel').innerHTML=noticesPanel(m);
   if(isDetailVisible(m.id,'prepare'))detail(m);
-  work.finally(()=>{if(isDetailVisible(m.id,'prepare'))detail(m);});
+  work.finally(()=>{if(isDetailVisible(m.id,'prepare'))detail(m);if(current==='national'&&nationalId===m.id&&$('#national-control-panel'))$('#national-control-panel').innerHTML=noticesPanel(m);});
 }
 function tripPreparationPanel(m){const prepared=tripPreparationFor(state,m.id);return '<section class="trip-preparation-checklist" aria-label="출발 준비 체크리스트"><div class="trip-check-heading"><h3>나의 출발 준비</h3><b id="trip-preparation-count">'+prepared.checks.length+'/'+tripPreparationItems.length+'</b></div><p>이 기기의 현재 계정에 산별로 저장합니다. 체크 완료가 안전 확인이나 실시간 조회를 뜻하지 않습니다.</p><div class="checklist">'+tripPreparationItems.map(([key,label])=>'<label class="checkbox"><input type="checkbox" data-trip-check="'+key+'" data-mountain="'+m.id+'" '+(prepared.checks.includes(key)?'checked':'')+'>'+label+'</label>').join('')+'</div><button class="small-link" data-action="trip-preparation-reset" data-id="'+m.id+'">이 산의 준비 체크 초기화</button><span id="trip-preparation-status" role="status" aria-live="polite"></span></section>';}
-function nationalPreparation(m){return '<section class="panel national-preparation" id="national-preparation-section" tabindex="-1"><button class="primary wide" data-action="record-only" data-id="'+m.id+'">전국 GPS 위치 기록 준비 →</button><p>선택한 GPX 안내와 별개로, 내가 이동한 경로만 기록합니다.</p>'+tripPreparationPanel(m)+'<button class="outline wide" data-action="national-reviews">이 산의 후기·사진 보기 ↓</button><details id="national-preparation-details"><summary>날씨·출발 전 준비 확인</summary><div id="national-weather-panel">'+weatherPanel(m)+'</div><h3>출발 전에 확인하세요</h3><ul><li>현재 탐방 통제와 예약 여부를 공식 운영기관에서 확인</li><li>하산 시간과 일몰 시각을 확인하고 돌아올 시점 정하기</li><li>물·보온 의류·등산화·충전 상태와 비상 연락 방법 준비</li></ul><p>날씨 조회 성공이 코스 개방이나 안전을 뜻하지 않습니다.</p></details></section>';}
+function nationalControlPanel(m){const park=knpsParkFor(m);if(!park)return '';return '<details id="national-park-control" '+(nationalRouteOptions[m.id]?.controlOpen?'open':'')+'><summary>공식 공원 통제 확인 · '+e(park)+'</summary><div id="national-control-panel">'+noticesPanel(m)+'</div></details>';}
+function nationalPreparation(m){return '<section class="panel national-preparation" id="national-preparation-section" tabindex="-1"><button class="primary wide" data-action="record-only" data-id="'+m.id+'">전국 GPS 위치 기록 준비 →</button><p>선택한 GPX 안내와 별개로, 내가 이동한 경로만 기록합니다.</p>'+tripPreparationPanel(m)+nationalControlPanel(m)+'<button class="outline wide" data-action="national-reviews">이 산의 후기·사진 보기 ↓</button><details id="national-preparation-details"><summary>날씨·출발 전 준비 확인</summary><div id="national-weather-panel">'+weatherPanel(m)+'</div><h3>출발 전에 확인하세요</h3><ul><li>현재 탐방 통제와 예약 여부를 공식 운영기관에서 확인</li><li>하산 시간과 일몰 시각을 확인하고 돌아올 시점 정하기</li><li>물·보온 의류·등산화·충전 상태와 비상 연락 방법 준비</li></ul><p>날씨 조회 성공이 코스 개방이나 안전을 뜻하지 않습니다.</p></details></section>';}
 function refreshWeather(m) {
   if(!m)return;
   const update=()=>{if(current==='national'&&nationalId===m.id){const panel=document.querySelector('#national-weather-panel');if(panel)panel.innerHTML=weatherPanel(m);}else if(isDetailVisible(m.id,'prepare'))detail(m);};
@@ -2738,7 +2764,7 @@ async function handleSubmit(event) {
   } finally { if (submit?.isConnected) submit.disabled = false; }
 }
 
-document.addEventListener('toggle',event=>{const panel=event.target;if(current==='national'&&panel.isConnected&&panel.matches?.('.national-facility-panel')){const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,facility:{...(options.facility||{}),open:panel.open}};}},true);
+document.addEventListener('toggle',event=>{const panel=event.target;if(current==='national'&&panel.isConnected&&panel.id==='national-park-control'){nationalRouteOptions[nationalId]={...(nationalRouteOptions[nationalId]||{}),controlOpen:panel.open};}if(current==='national'&&panel.isConnected&&panel.matches?.('.national-facility-panel')){const options=nationalRouteOptions[nationalId]||{};nationalRouteOptions[nationalId]={...options,facility:{...(options.facility||{}),open:panel.open}};}},true);
 document.addEventListener('pointerdown',startMapDrag);
 document.addEventListener('pointermove',moveMapDrag);
 document.addEventListener('pointerup',endMapDrag);

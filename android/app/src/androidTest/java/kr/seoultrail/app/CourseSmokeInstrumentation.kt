@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit
 // Android 기본 검사 API만 사용합니다. 기존 기록을 지우거나 서버 자료를 변경하지 않습니다.
 class CourseSmokeInstrumentation : Instrumentation() {
     private var mockOffline=false
-    override fun onCreate(arguments: Bundle?) { mockOffline=arguments?.getString("mockOffline")=="true";super.onCreate(arguments); start() }
+    private var publicControlOnly=false
+    override fun onCreate(arguments: Bundle?) { mockOffline=arguments?.getString("mockOffline")=="true";publicControlOnly=arguments?.getString("publicControlOnly")=="true";super.onCreate(arguments); start() }
     override fun onStart() {
         val result = Bundle()
         var activity: Activity? = null
@@ -108,6 +109,21 @@ class CourseSmokeInstrumentation : Instrumentation() {
             val installedVersion = targetContext.packageManager.getPackageInfo(targetContext.packageName, 0).versionName
             check(js("document.querySelector('.release-strip').textContent.includes(" + org.json.JSONObject.quote(installedVersion) + ")") == "true")
             check(js("AndroidTrail.appVersion()===" + org.json.JSONObject.quote(installedVersion)) == "true")
+            if(publicControlOnly){
+                check(!mockOffline)
+                js("location.hash='mountain/national-8ccc33ae3326'")
+                until("Boolean(document.querySelector('#national-control-panel'))")
+                js("document.querySelector('#national-park-control').open=true;document.querySelector('#national-control-panel [data-action=\"notices-refresh\"]').click()")
+                until("document.querySelectorAll('#national-control-panel .notice-list li').length===3")
+                check(js("['지리산경남','지리산전북','지리산전남'].every(name=>document.querySelector('#national-control-panel').textContent.includes(name))") == "true")
+                check(js("!document.querySelector('#national-control-panel').textContent.includes('북한산')&&!document.querySelector('[data-action=\"start\"]')") == "true")
+                scrollToSection("#national-control-panel")
+                capture("20-live-park-control")
+                result.putBoolean("livePublicControlReceived",true)
+                result.putBoolean("individualRouteOpeningVerified",false)
+                result.putBoolean("userGPSStarted",false)
+                result.putBoolean("passed",true)
+            }else{
             capture("00-update-home")
             check(js("document.querySelector('#results-count').textContent.includes('106개의 산')") == "true")
             js("document.querySelector('#search').value='한라산';document.querySelector('#search').dispatchEvent(new Event('input',{bubbles:true}))")
@@ -346,6 +362,7 @@ class CourseSmokeInstrumentation : Instrumentation() {
             result.putString("result", "PASS: installed version matches screen, home entry, favorite persistence and personal list, course start facilities and filters, 4 courses, comparison, selection, GPS guard, legacy switch")
             result.putString("screenshots", "course-check/01-courses.png,02-compare.png,03-selected.png")
             result.putBoolean("passed", true)
+            }
         } catch (error: Throwable) {
             result.putBoolean("passed", false)
             result.putString("error", error.toString())

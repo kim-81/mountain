@@ -7,13 +7,15 @@ import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {staticFiles} from '../server/static-files.mjs';
+import {knpsOffices,parseOfficialNotices} from '../web/js/official-notices-data.js';
 const root=await fs.mkdtemp(path.join(os.tmpdir(),'sangil-layout-'));
 let server;let flow={};
 try {
  const web=path.join(root,'web');await fs.cp(fileURLToPath(new URL('../web/',import.meta.url)),web,{recursive:true});
  await fs.appendFile(path.join(web,'index.html'),'<script src="layout-probe.js"></script>');
  await fs.writeFile(path.join(web,'layout-probe.js'),`const timer=setInterval(()=>{if(!document.querySelector('.mountain-card'))return;clearInterval(timer);const hub=document.querySelector('.discovery-hub'),featured=document.querySelector('.national-featured');document.documentElement.setAttribute('data-layout-overflow',String(document.documentElement.scrollWidth>innerWidth));document.documentElement.setAttribute('data-search-first',String(!!(hub.compareDocumentPosition(featured)&Node.DOCUMENT_POSITION_FOLLOWING)));document.documentElement.setAttribute('data-search-font',getComputedStyle(document.querySelector('#search')).fontSize);},100);`);
- const serve=staticFiles(web);server=http.createServer(async(req,res)=>{if(req.url.startsWith('/api/')){res.writeHead(503,{'Content-Type':'application/json'});res.end('{}');return;}await serve(req,res);});server.listen(0,'127.0.0.1');await once(server,'listening');
+ const fixtureControls=parseOfficialNotices('knps',Object.entries(knpsOffices).map(([id,[park,office]])=>'<tr data-href="/x?rstId='+id+'"><td>'+park+'</td><td>'+office+'</td><td>부분통제</td><td>2026-11-30 09:00</td></tr>').join(''));
+ const serve=staticFiles(web);server=http.createServer(async(req,res)=>{if(req.url==='/api/notices/knps'){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({notices:fixtureControls}));return;}if(req.url.startsWith('/api/')){res.writeHead(503,{'Content-Type':'application/json'});res.end('{}');return;}await serve(req,res);});server.listen(0,'127.0.0.1');await once(server,'listening');
  const output=fileURLToPath(new URL('../outputs/',import.meta.url));await fs.mkdir(output,{recursive:true});const results=[];
  for(const width of [360,390,1280]){
   const screenshot=path.join(output,'home-layout-'+width+'.png');
@@ -79,6 +81,9 @@ try {
      await wait(`!!document.querySelector('#official-course-review')`);
      await must('officialExpansion'+name,`document.querySelectorAll('.official-review-card').length===`+count+`&&document.documentElement.scrollWidth<=innerWidth`);
      if(name==='지리산'){
+      await evaluate(`document.querySelector('#national-park-control').open=true;document.querySelector('#national-control-panel [data-action="notices-refresh"]').click()`);await wait(`document.querySelectorAll('#national-control-panel .notice-list li').length===3`);
+      await must('parkControlUIFiltersOfficeRows',`document.querySelector('#national-control-panel').textContent.includes('지리산경남')&&!document.querySelector('#national-control-panel').textContent.includes('북한산')&&document.querySelector('#national-control-panel').textContent.includes('정상 표시도 선택한 코스')`);
+
       await evaluate(`document.querySelectorAll('[data-action="national-official-compare"]')[0].click();document.querySelectorAll('[data-action="national-official-compare"]')[1].click()`);
       await must('mixedBasisComparisonPreservesReturnTrip',`document.querySelector('#official-course-comparison').textContent.includes('거리·시간의 기준이 서로 다릅니다')&&document.querySelector('#official-course-comparison').textContent.includes('10.8 km')&&document.querySelector('#official-course-comparison').textContent.includes('왕복')`);
       await evaluate('document.querySelector("#official-course-comparison").scrollIntoView({block:"start"})');await new Promise(r=>setTimeout(r,400));await fs.writeFile(path.join(output,'official-comparison-390.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
@@ -104,5 +109,5 @@ try {
   }finally{socket?.close();child.kill();await new Promise(r=>setTimeout(r,300));}
   const result={width,ready:stdout.includes('data-app-ready="true"'),noHorizontalOverflow:stdout.includes('data-layout-overflow="false"'),searchBeforeFeatured:stdout.includes('data-search-first="true"'),searchFont16:stdout.includes('data-search-font="16px"'),screenshot};results.push(result);
  }
- const report={results,flow,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===29&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
+ const report={results,flow,publicControlFixtureUsed:true,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===30&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
 } finally {if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await fs.rm(root,{recursive:true,force:true,maxRetries:3});}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOfficialNotices,noticeAge,noticeSourceFor,selectNotices} from '../web/js/official-notices-data.js';
+import {parseOfficialNotices,noticeAge,noticeSourceFor,selectNotices,knpsOffices,knpsParkFor} from '../web/js/official-notices-data.js';
 import {createNoticeService} from '../server/notices.mjs';
 const knps='<tr data-href="/front/portal/safe/acsCtrDtl.do?menuNo=8000340&amp;rstId=0019"><td class="parkNm">북한산 </td><td>북한산</td><td class="control_02">부분통제</td><td class="last">2026-10-18 23:06</td></tr>';
 test('Android가 수신한 한양도성 표의 줄바꿈·속성 배치를 처리한다',()=>{
@@ -44,4 +44,19 @@ test('공지 캐시는 동시 요청을 합치고 실패 시 30분까지만 기�
   const [a,b]=await Promise.all([service('knps'),service('knps')]);assert.equal(calls,1);assert.deepEqual(a,b);
   time+=6*60000;fail=true;const stale=await service('knps');assert.equal(stale.stale,true);assert.equal(stale.fetchedAt,a.fetchedAt);assert.equal(noticeAge(stale,time),'stale');
   time+=30*60000;await assert.rejects(service('knps'));assert.equal(noticeAge(stale,time),'expired');await assert.rejects(service('other'));assert.equal(calls,3);
+});
+
+test('전국 통제는 단일 사무소 3칸·복수 사무소 4칸을 처리하고 32개를 보존한다',()=>{
+ const rows=Object.entries(knpsOffices).map(([id,[park,office]])=>'<tr data-href="/x?rstId='+id+'"><td>'+park+'</td>'+(park===office?'':'<td>'+office+'</td>')+'<td>부분통제</td><td>2026-11-30 09:00</td></tr>').join('');
+ const data=parseOfficialNotices('knps',rows);assert.equal(data.items.length,32);
+ assert.equal(selectNotices(data,{name:'지리산'}).length,3);assert.equal(selectNotices(data,{name:'소백산'}).length,2);assert.equal(selectNotices(data,{name:'덕유산'}).length,1);
+ assert.equal(selectNotices(data,{name:'적상산'})[0].park,'덕유산');assert.equal(selectNotices(data,{name:'지리산(통영)'}).length,0);
+ assert.ok(selectNotices(data,{name:'도봉산'}).every(r=>r.park==='북한산'));
+});
+test('사무소 ID·명칭·날짜가 맞지 않으면 공식 통제 상태로 수용하지 않는다',()=>{
+ const row=(id,park,date)=>'<tr data-href="/x?rstId='+id+'"><td>'+park+'</td><td>정상</td><td>'+date+'</td></tr>';
+ assert.throws(()=>parseOfficialNotices('knps',row('0013','지리산','2026-11-30 09:00')),/형식/);
+ assert.throws(()=>parseOfficialNotices('knps',row('0013','덕유산','2026-02-30 09:00')),/형식/);
+ assert.throws(()=>parseOfficialNotices('knps',row('9999','덕유산','2026-11-30 09:00')),/형식/);
+ assert.equal(knpsParkFor({name:'지리산(통영)'}),null);assert.equal(noticeSourceFor({id:'national-example',name:'한라산'}),null);
 });
