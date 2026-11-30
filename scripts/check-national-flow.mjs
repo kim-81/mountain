@@ -69,6 +69,23 @@ try {
     await must('homeFavoriteFilterFindsChosenMountain',`document.querySelectorAll('.mountain-card').length===1&&document.querySelector('.mountain-card h3').textContent.includes('한라산')`);
     await evaluate(`document.querySelector('[data-action="discovery-reset"]').click();document.querySelector('[data-filter="preview"]').click()`);
     await must('multiRouteFilterAndResetWork',`document.querySelector('#results-count').textContent.startsWith('71개의 산')&&document.querySelector('[data-filter="preview"]').getAttribute('aria-pressed')==='true'`);
+
+    await evaluate(`document.querySelector('[data-action="discovery-reset"]').click();document.querySelector('[data-filter="official"]').click()`);
+    await must('officialSourceHomeFilterShowsCoveredMountains',`document.querySelectorAll('.mountain-card').length===7&&document.querySelector('#results-count').textContent.startsWith('7개의 산')`);
+    await evaluate(`document.querySelector('[data-action="official-detail"]').click()`);await wait(`!!document.querySelector('#official-course-review')`);
+    await must('officialCardShortcutOpensSourceReview',`!!document.querySelector('#official-course-review')`);await evaluate(`location.hash='home'`);await wait(`!!document.querySelector('#search')`);
+    for(const [name,count] of [['지리산',4],['덕유산',3],['소백산',4],['적상산',1]]){
+     await evaluate(`document.querySelector('[data-action="discovery-reset"]').click();document.querySelector('#search').value=`+JSON.stringify(name)+`;document.querySelector('#search').dispatchEvent(new Event('input',{bubbles:true}));Array.from(document.querySelectorAll('.mountain-card')).find(card=>card.querySelector('h3').textContent.trim().replace('↗','')===`+JSON.stringify(name)+`).querySelector('[data-action="detail"]').click()`);
+     await wait(`!!document.querySelector('#official-course-review')`);
+     await must('officialExpansion'+name,`document.querySelectorAll('.official-review-card').length===`+count+`&&document.documentElement.scrollWidth<=innerWidth`);
+     if(name==='지리산'){
+      await evaluate(`document.querySelectorAll('[data-action="national-official-compare"]')[0].click();document.querySelectorAll('[data-action="national-official-compare"]')[1].click()`);
+      await must('mixedBasisComparisonPreservesReturnTrip',`document.querySelector('#official-course-comparison').textContent.includes('거리·시간의 기준이 서로 다릅니다')&&document.querySelector('#official-course-comparison').textContent.includes('10.8 km')&&document.querySelector('#official-course-comparison').textContent.includes('왕복')`);
+      await evaluate('document.querySelector("#official-course-comparison").scrollIntoView({block:"start"})');await new Promise(r=>setTimeout(r,400));await fs.writeFile(path.join(output,'official-comparison-390.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+     }
+     if(name==='소백산')await must('archiveSourcesRemainReferenceOnly',`Array.from(document.querySelectorAll('.official-review-card .data-badge')).every(el=>el.textContent.includes('아카이브 참고'))`);
+     await evaluate(`location.hash='home'`);await wait(`!!document.querySelector('#search')`);
+    }
     await evaluate(`(()=>{const s=JSON.parse(localStorage.getItem('seoul-trail-v1'));const mountainId=s.favorites[0],time=Date.parse('2026-11-30T01:00:00Z');s.records=[{id:'library-example-1',mountainId,date:'2026. 11. 30.',startedAt:time,mode:'record-only',complete:false,km:2,minutes:60,points:[{lat:33.36,lng:126.53,time,accuracy:5},{lat:33.3601,lng:126.5301,time:time+10000,accuracy:5}]},{id:'library-example-2',mountainId:'bukhansan',date:'2026. 12. 1.',startedAt:Date.parse('2026-11-30T15:00:00Z'),km:8,minutes:180,complete:true,points:[]},{id:'library-example-3',mountainId,date:'이전 예시 기록',mode:'record-only',km:1,minutes:30,complete:false,points:[]}];localStorage.setItem('seoul-trail-v1',JSON.stringify(s));location.hash='my';location.reload()})()`);
     await wait(`!!document.querySelector('#record-search')`);
     await must('recordLibraryShowsAllWithoutChangingSource',`document.querySelectorAll('.record').length===3&&document.querySelector('.record h3').textContent==='북한산'`);
@@ -87,5 +104,5 @@ try {
   }finally{socket?.close();child.kill();await new Promise(r=>setTimeout(r,300));}
   const result={width,ready:stdout.includes('data-app-ready="true"'),noHorizontalOverflow:stdout.includes('data-layout-overflow="false"'),searchBeforeFeatured:stdout.includes('data-search-first="true"'),searchFont16:stdout.includes('data-search-font="16px"'),screenshot};results.push(result);
  }
- const report={results,flow,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===21&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
+ const report={results,flow,passed:Object.values(flow).every(Boolean)&&Object.keys(flow).length===29&&results.every(r=>r.ready&&r.noHorizontalOverflow&&r.searchBeforeFeatured&&r.searchFont16)};await fs.writeFile(path.join(output,'national-flow-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.passed)process.exitCode=1;
 } finally {if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await fs.rm(root,{recursive:true,force:true,maxRetries:3});}

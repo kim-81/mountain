@@ -120,6 +120,15 @@ class CourseSmokeInstrumentation : Instrumentation() {
             check(js("document.querySelectorAll('.official-review-card').length===4&&document.querySelectorAll('.official-review-card details').length===2") == "true")
             check(js("document.querySelector('#official-course-review').textContent.includes('현재 개방 여부는 미확인')") == "true")
             result.putBoolean("officialCourseReviewConflictAndScopeTested",true)
+            js("window.__officialCheckReturn=location.hash;location.hash='mountain/national-8ccc33ae3326'")
+            until("document.querySelectorAll('.official-review-card').length===4&&document.querySelector('.national-detail h1').textContent==='지리산'")
+            js("document.querySelectorAll('[data-action=\"national-official-compare\"]')[0].click();document.querySelectorAll('[data-action=\"national-official-compare\"]')[1].click()")
+            until("Boolean(document.querySelector('#official-course-comparison'))")
+            check(js("document.querySelector('#official-course-comparison').textContent.includes('10.8 km')&&document.querySelector('#official-course-comparison').textContent.includes('왕복')&&document.querySelector('#official-course-comparison').textContent.includes('거리·시간의 기준이 서로 다릅니다')") == "true")
+            result.putBoolean("officialExpandedComparisonBasisTested",true)
+            js("location.hash=window.__officialCheckReturn")
+            until("document.querySelector('.national-detail h1').textContent==='한라산'")
+
 
             js("document.querySelector('#national-route-search').value='없는경유지검사';document.querySelector('#national-route-search').dispatchEvent(new Event('input',{bubbles:true}))")
             check(js("document.querySelector('#national-route-browser').textContent.includes('조건에 맞는 경로가 없어요')") == "true")
