@@ -19,5 +19,5 @@ export function serverConfig(env = process.env) {
   }
   const dataDirectory=path.resolve(env.SANGIL_DATA_DIR||fileURLToPath(new URL('../.local-data/',import.meta.url)));
   if(insideDirectory(fileURLToPath(new URL('../web/',import.meta.url)),dataDirectory))throw Error('개인정보 저장 폴더를 공개 웹 폴더 밖에 지정해 주세요.');
-  return {host,port,publicOrigin,dataDirectory};
+  return {host,port,publicOrigin,dataDirectory,publicTestMode:env.SANGIL_PUBLIC_TEST_MODE==='1'};
 }

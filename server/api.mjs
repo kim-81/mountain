@@ -36,7 +36,7 @@ async function readJSON(request, maxBytes = 3 * 1024 * 1024) {
   return input;
 }
 
-export function createAPI(db, { publicOrigin = '', weatherService = createWeatherService(), noticeService = createNoticeService() } = {}) {
+export function createAPI(db, { publicOrigin = '', publicTestMode = false, weatherService = createWeatherService(), noticeService = createNoticeService() } = {}) {
   const requestCounts = new Map();
   function limit(request) {
     const now = Date.now();
@@ -86,7 +86,12 @@ export function createAPI(db, { publicOrigin = '', weatherService = createWeathe
         const expectedOrigin = publicOrigin || `${request.socket.encrypted ? 'https' : 'http'}://${request.headers.host}`;
         assert((nativeRequest(request) || request.headers.origin === expectedOrigin) && request.headers['x-sangil-request'] === '1', '현재 앱에서 보낸 요청만 처리할 수 있습니다.', 403);
       }
-      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version,features:{coursePlans:1,kmaWeather:1,nationalReviews:1} }); return true; }
+      if (url.pathname === '/api/health' && method === 'GET') { send(response, 200, { mode: publicOrigin ? 'https-server' : 'local-server', version: projectPackage.version,features:{coursePlans:publicTestMode?0:1,kmaWeather:1,nationalReviews:publicTestMode?0:1,publicTestMode:publicTestMode?1:0} }); return true; }
+      // 운영 정보·국외 이전·파기 절차 확정 전에는 개인정보 API를 공개하지 않습니다.
+      if(publicTestMode && url.pathname === '/api/auth/session' && method === 'GET'){send(response,200,{user:null});return true;}
+      if(publicTestMode && !/^\/api\/(?:weather(?:\/|$)|notices\/)/.test(url.pathname)){
+        send(response,503,{error:'개인정보 보호 점검 중으로 서버 계정·일정·후기 기능은 잠시 중지합니다. 개인정보 문의: polo1216@naver.com'});return true;
+      }
       const noticeMatch=url.pathname.match(/^\/api\/notices\/(knps|seoultrail|citywall)$/);
       if(noticeMatch&&method==='GET'){send(response,200,{notices:await noticeService(noticeMatch[1])});return true;}
       const weatherMatch=url.pathname.match(/^\/api\/weather\/([a-z0-9-]{1,64})$/);

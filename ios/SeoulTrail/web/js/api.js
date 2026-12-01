@@ -62,7 +62,7 @@ export async function connectBackend() {
     const session = await apiRequest('auth/session');
     backend.features=health.features&&typeof health.features==='object'?health.features:{};
     backend.user = session.user;
-    backend.available = true;
+    backend.available = !health.features?.publicTestMode;
     backend.error = null;
   } catch (error) { backend.features={};backend.available = false; backend.user = null; backend.error = error.message; }
 }

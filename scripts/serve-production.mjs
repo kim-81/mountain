@@ -4,7 +4,7 @@ import {serverConfig} from '../server/config.mjs';
 
 export function productionEnvironment(input, nodeVersion = process.versions.node) {
   if (Number(nodeVersion.split('.')[0]) < 24) throw Error('Node.js 24 이상이 필요합니다.');
-  const env = {...input, SANGIL_LISTEN_HOST: input.SANGIL_LISTEN_HOST || '0.0.0.0'};
+  const env = {SANGIL_PUBLIC_TEST_MODE:'1',...input, SANGIL_LISTEN_HOST: input.SANGIL_LISTEN_HOST || '0.0.0.0'};
   if (!env.SANGIL_PUBLIC_ORIGIN) throw Error('운영 HTTPS 주소 SANGIL_PUBLIC_ORIGIN을 설정하세요.');
   if (env.RAILWAY_PROJECT_ID) {
     if (!env.RAILWAY_VOLUME_MOUNT_PATH) throw Error('지속 저장 볼륨을 먼저 연결하세요. 일정·후기를 임시 디스크에 저장하지 않습니다.');

@@ -54,7 +54,7 @@ test('실제 배포 묶음은 운영 모드로 시작하고 재시작 후 계정
   async function stop(){if(child&&child.exitCode===null&&child.signalCode===null){const done=once(child,'exit');child.kill();await done;}child=null;}
   async function start(){
     child=spawn(process.execPath,['scripts/serve-production.mjs'],{cwd:payload,windowsHide:true,
-      env:{...process.env,RAILWAY_PROJECT_ID:'',SANGIL_PORT:String(port),SANGIL_LISTEN_HOST:'127.0.0.1',SANGIL_DATA_DIR:data,SANGIL_PUBLIC_ORIGIN:'https://deployment.example'},stdio:['ignore','pipe','pipe']});
+      env:{...process.env,SANGIL_PUBLIC_TEST_MODE:'0',RAILWAY_PROJECT_ID:'',SANGIL_PORT:String(port),SANGIL_LISTEN_HOST:'127.0.0.1',SANGIL_DATA_DIR:data,SANGIL_PUBLIC_ORIGIN:'https://deployment.example'},stdio:['ignore','pipe','pipe']});
     await new Promise((resolve,reject)=>{
       let output='';const timer=setTimeout(()=>reject(Error('배포 묶음 시작 지연: '+output)),8000);
       child.stdout.on('data',bytes=>{output+=bytes.toString();if(output.includes('산길따라:')){clearTimeout(timer);resolve();}});
