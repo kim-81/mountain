@@ -22,7 +22,7 @@ export function loadWeather(mountain,{connection=backend,request=apiRequest}={})
   state.status='loading';state.error=null;
   const work=(async()=>{
   try {
-    if(!connection.available||connection.features?.kmaWeather!==1)throw Error('기상청 날씨 연결 준비 중입니다. 인증키 설정과 서버 업데이트 후 이용할 수 있습니다.');
+    if(connection.features?.kmaWeather!==1)throw Error('기상청 날씨 연결 준비 중입니다. 인증키 설정과 서버 업데이트 후 이용할 수 있습니다.');
     const data=(await request('weather/'+mountain.id)).weather;
     if(!validWeather(data,mountain.id))throw Error('기상청 예보의 제공처·유효 시간 또는 형식을 확인할 수 없습니다.');
     state.data=data;state.status='ready';

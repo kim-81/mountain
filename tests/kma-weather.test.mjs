@@ -59,3 +59,5 @@ test('클라이언트는 옛 서버·다른 제공처를 차단하고 재조회 
  await loadWeather(mountain,{connection,request:async()=>{throw Error('검사용 실패');}});assert.equal(weatherState(mountain.id).data.fetchedAt,realNow);assert.ok(weatherPanel(mountain).includes('이전 예보'));
  await loadWeather(mountain,{connection,request:async()=>({weather:{...data,provider:'open-meteo'}})});assert.equal(weatherState(mountain.id).status,'error');assert.equal(backend.available,false);
 });
+
+test('개인정보 공유 중지 상태에서도 공개 기상청 예보는 별도로 조회한다',async()=>{const t=Date.now();const data={...parseKmaForecast(fixture(),mountain,base,now),fetchedAt:t,modelTime:t,validAt:t};let calls=0;await loadWeather(mountain,{connection:{available:false,features:{publicTestMode:1,kmaWeather:1}},request:async()=>{calls++;return {weather:data};}});assert.equal(calls,1);assert.equal(weatherState(mountain.id).status,'ready');});
